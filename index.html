@@ -22,6 +22,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1513);--ink:light-dark(#10201c,#e7efec);--mute:light-dark(#5b6b66,#98aaa4);--line:light-dark(#dfe7e4,#24332e);--panel:light-dark(#f4f8f6,#15201c);--g:#00463c;--lime:#e6f5c8;--acc:light-dark(#00725f,#7fd3b8);--bad:#ff6f59;--ok:light-dark(#1a8a5a,#6ed6a0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.big{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
@@ -179,12 +180,14 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
         <div class="addbox" id="aBox"><div class="full kh" style="margin:0" id="aBoxT">Add a card or account</div>
           <label>Type<select id="aKind"></select></label>
           <label>Name<input id="aName" placeholder="HDFC Millennia" maxlength="40"></label>
+          <label id="aNetWrap" hidden>Card network<select id="aNet"><option>RuPay</option><option>Visa</option><option>Mastercard</option><option>Amex</option><option>Diners</option><option>Other</option></select></label>
           <label class="full"><span id="aDetailLbl">Details</span><input id="aDetail" maxlength="40"></label>
           <button class="btn" id="aAdd" type="button">Add</button><button class="btn ghost" id="aCancel" type="button" hidden>Cancel</button></div></div>
       <div><h2>Received in</h2><div id="rList"></div>
         <div class="addbox" id="rBox"><div class="full kh" style="margin:0" id="rBoxT">Add a receiving account</div>
           <label>Type<select id="rKind"></select></label>
           <label>Name<input id="rName" placeholder="SBI savings" maxlength="40"></label>
+          <label id="rNetWrap" hidden>Card network<select id="rNet"><option>RuPay</option><option>Visa</option><option>Mastercard</option><option>Amex</option><option>Diners</option><option>Other</option></select></label>
           <label class="full"><span id="rDetailLbl">Details</span><input id="rDetail" maxlength="40"></label>
           <button class="btn" id="rAdd" type="button">Add</button><button class="btn ghost" id="rCancel" type="button" hidden>Cancel</button></div></div>
       <div><h2>Categories</h2><div id="cats"></div>
@@ -208,7 +211,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="config.js?v=2"></script>
+<script src="config.js?v=3"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -223,13 +226,14 @@ const DEFAULTS={currency:'INR',categories:[
  {name:'Bills & utilities'},{name:'Shopping'},{name:'Health'},{name:'Entertainment'},
  {name:'Education'},{name:'Other'},{name:'Salary',income:true},{name:'Other income',income:true}],
  accounts:[{name:'Cash',kind:'Cash'}],incomeAccounts:[{name:'Cash',kind:'Cash'}]};
-const RKINDS=['Bank account','Cash','UPI','Wallet','Other'];
+const RKINDS=['Bank account','Debit card','Credit card','Cash','UPI','Wallet','Other'];
+const isCard=k=>/card/i.test(k);
 const KINDS=['UPI','Credit card','Debit card','Bank account','Wallet','Cash','Other'];
 const DETAIL={'UPI':['Paid from (bank or RuPay credit card)','SBI savings, or HDFC RuPay credit card'],'Credit card':['Last 4 digits','1234'],'Debit card':['Last 4 digits','1234'],'Bank account':['Last 4 digits','5678'],'Wallet':['Note (optional)','Paytm wallet'],'Cash':['Note (optional)',''],'Other':['Note (optional)','']};
 const NAMEPH={'UPI':'Google Pay','Credit card':'HDFC Millennia','Debit card':'SBI debit','Bank account':'ICICI savings','Wallet':'Amazon Pay','Cash':'Cash','Other':'Gift card'};
 const GUESS={cash:'Cash',upi:'UPI','debit card':'Debit card','credit card':'Credit card'};
-const normAccts=arr=>(Array.isArray(arr)?arr:[]).map(a=>typeof a==='string'?{name:a,kind:GUESS[a.toLowerCase()]||'Other'}:{name:String(a?.name||''),kind:KINDS.includes(a?.kind)?a.kind:'Other',detail:a?.detail?String(a.detail):''}).filter(a=>a.name);
-const acctLabel=a=>a.name+(a.detail&&/card|account/i.test(a.kind)&&/^\d{4}$/.test(a.detail)?' ••'+a.detail:'');
+const normAccts=arr=>(Array.isArray(arr)?arr:[]).map(a=>typeof a==='string'?{name:a,kind:GUESS[a.toLowerCase()]||'Other'}:{name:String(a?.name||''),kind:KINDS.includes(a?.kind)?a.kind:'Other',detail:a?.detail?String(a.detail):'',...(a?.network?{network:String(a.network)}:{})}).filter(a=>a.name);
+const acctLabel=a=>a.name+(a.detail&&/card|account/i.test(a.kind)&&/^\d{4}$/.test(a.detail)?' ••'+a.detail:'')+(a.network&&isCard(a.kind)?' · '+a.network:'');
 const acctKind=n=>(settings.accounts.find(a=>a.name===n)||settings.incomeAccounts.find(a=>a.name===n))?.kind||'';
 let db=null,settings=structuredClone(DEFAULTS),settingsVer=false,txs=[],type='expense',editId=null,lastDeleted=null,view='transactions';
 const now=new Date();let ym=[now.getFullYear(),now.getMonth()];
@@ -388,19 +392,19 @@ const DETAILR={...DETAIL,'UPI':['Linked bank','SBI savings']};
 function acctMaster(key,p,kinds,addTitle,detailMap){
   const el=id=>$(p+id);let edit=-1;
   el('Kind').innerHTML=kinds.map(k=>`<option>${k}</option>`).join('');
-  const sync=()=>{const k=el('Kind').value;el('DetailLbl').textContent=detailMap[k][0];el('Detail').placeholder=detailMap[k][1];el('Name').placeholder=NAMEPH[k]};
+  const sync=()=>{const k=el('Kind').value;el('DetailLbl').textContent=detailMap[k][0];el('Detail').placeholder=detailMap[k][1];el('Name').placeholder=NAMEPH[k];el('NetWrap').hidden=!isCard(k)};
   el('Kind').onchange=sync;sync();
   const reset=()=>{edit=-1;el('Name').value='';el('Detail').value='';el('Add').textContent='Add';el('Cancel').hidden=true;el('BoxT').textContent=addTitle};
   el('Cancel').onclick=reset;
   el('List').addEventListener('click',e=>{
     const ed=e.target.closest('[data-edit]'),rm=e.target.closest('[data-rm]');
-    if(ed){const a=settings[key][+ed.dataset.edit];if(!a)return;edit=+ed.dataset.edit;el('Kind').value=kinds.includes(a.kind)?a.kind:'Other';sync();el('Name').value=a.name;el('Detail').value=a.detail||'';el('Add').textContent='Save';el('Cancel').hidden=false;el('BoxT').textContent='Editing '+a.name;el('Box').scrollIntoView({block:'center'});el('Name').focus()}
+    if(ed){const a=settings[key][+ed.dataset.edit];if(!a)return;edit=+ed.dataset.edit;el('Kind').value=kinds.includes(a.kind)?a.kind:'Other';sync();el('Name').value=a.name;el('Detail').value=a.detail||'';el('Net').value=a.network||'RuPay';el('Add').textContent='Save';el('Cancel').hidden=false;el('BoxT').textContent='Editing '+a.name;el('Box').scrollIntoView({block:'center'});el('Name').focus()}
     if(rm){const a=settings[key].splice(+rm.dataset.rm,1)[0];reset();saveSettings();renderAll();toast(`Removed ${a?.name}. Past entries keep it.`)}
   });
   el('Add').onclick=async()=>{
     const n=el('Name').value.trim();if(!n)return el('Name').focus();
     if(settings[key].some((a,i)=>i!==edit&&a.name.toLowerCase()===n.toLowerCase()))return toast(`${n} already exists`);
-    const kind=el('Kind').value,detail=el('Detail').value.trim(),obj=detail?{name:n,kind,detail}:{name:n,kind};
+    const kind=el('Kind').value,detail=el('Detail').value.trim(),obj={name:n,kind,...(detail?{detail}:{}),...(isCard(kind)?{network:el('Net').value}:{})};
     if(edit>=0){const old=settings[key][edit].name;settings[key][edit]=obj;reset();saveSettings();renderAll();const c=await renameInTx('account',old,n);toast(`Saved ${n}`+(c?`, ${c} entries updated`:''))}
     else{settings[key].push(obj);reset();saveSettings();renderAll();toast(`Added ${n} under ${kind}`)}
   };
