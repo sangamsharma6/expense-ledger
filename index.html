@@ -48,7 +48,7 @@ h1{font-size:clamp(28px,4vw,40px)}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .fig text{font:13px Inter,sans-serif;fill:#cfe6dd;paint-order:stroke;stroke:var(--g);stroke-width:4px}
 .add{background:var(--panel);border-bottom:1px solid var(--line)}
-form{display:grid;grid-template-columns:1.1fr auto 1.2fr 1fr 1fr 1.6fr auto;gap:10px;align-items:end}
+form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:end}
 label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 input,select,button{font:16px Inter,sans-serif;color:var(--ink)}
 input,select{height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
@@ -151,6 +151,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
     <label class="amt">Amount (₹)<input id="amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="250" required></label>
     <label>Type<div class="seg" role="group"><button type="button" id="tExp" aria-pressed="true">Expense</button><button type="button" id="tInc" aria-pressed="false">Income</button></div></label>
     <label>Category<select id="cat"></select></label>
+    <label id="subWrap" hidden>Subcategory<select id="sub"></select></label>
     <label><span id="acctLbl">Paid from</span><select id="acct"></select></label>
     <label>Date<input id="date" type="date" required></label>
     <label class="wide">Note<input id="noteIn" type="text" maxlength="120" placeholder="Lunch with team"></label>
@@ -194,6 +195,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
         <div class="addbox" id="catBox"><div class="full kh" style="margin:0" id="catBoxT">Add a category</div>
           <label>Name<input id="newCat" placeholder="Fuel, Gym, Gifts" maxlength="30"></label>
           <label>Type<select id="newCatType"><option value="expense">Expense</option><option value="income">Income</option></select></label>
+          <label class="full">Subcategories (comma separated, optional)<input id="newCatSubs" placeholder="Blinkit, Flipkart, Amazon, Myntra, Other" maxlength="300"></label>
           <button class="btn" id="addCat" type="button">Add</button><button class="btn ghost" id="cancelCat" type="button" hidden>Cancel</button></div></div>
     </div>
     <div style="margin-top:32px"><h2>Export</h2>
@@ -248,6 +250,7 @@ function fillSelects(){
   const cur=$('cat').value;
   $('cat').innerHTML=cats.map(c=>`<option>${esc(c.name)}</option>`).join('');
   if(cats.some(c=>c.name===cur))$('cat').value=cur;
+  fillSubs();
   const a=$('acct').value,al=type==='income'?settings.incomeAccounts:settings.accounts;
   $('acctLbl').textContent=type==='income'?'Received in':'Paid from';
   $('acct').innerHTML=KINDS.map(k=>{const g=al.filter(x=>x.kind===k);return g.length?`<optgroup label="${esc(k)}">`+g.map(x=>`<option value="${esc(x.name)}">${esc(acctLabel(x))}</option>`).join('')+'</optgroup>':''}).join('');
@@ -256,6 +259,9 @@ function fillSelects(){
   $('fcat').innerHTML='<option value="">All categories</option>'+settings.categories.map(c=>`<option>${esc(c.name)}</option>`).join('');
   $('fcat').value=f;
 }
+const subsOf=n=>{const c=settings.categories.find(c=>c.name===n);return Array.isArray(c?.subs)?c.subs.filter(x=>typeof x==='string'&&x):[]};
+const catText=t=>t.category+(t.sub?' › '+t.sub:'');
+function fillSubs(keep){const subs=subsOf($('cat').value),cur=keep??$('sub').value;$('subWrap').hidden=!subs.length;$('sub').innerHTML=subs.map(x=>`<option>${esc(x)}</option>`).join('');if(subs.includes(cur))$('sub').value=cur}
 function setType(t){type=t;$('tExp').setAttribute('aria-pressed',t==='expense');$('tInc').setAttribute('aria-pressed',t==='income');fillSelects()}
 
 function monthTx(key){return txs.filter(t=>typeof t.date==='string'&&t.date.startsWith(key))}
@@ -304,7 +310,7 @@ function renderList(){
   const q=$('q').value.trim().toLowerCase(),fc=$('fcat').value;
   let list=monthTx(curKey());
   if(fc)list=list.filter(t=>t.category===fc);
-  if(q)list=list.filter(t=>[t.note,t.category,t.account,acctKind(t.account)].some(v=>String(v||'').toLowerCase().includes(q)));
+  if(q)list=list.filter(t=>[t.note,t.category,t.sub,t.account,acctKind(t.account)].some(v=>String(v||'').toLowerCase().includes(q)));
   list.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.ts||0)-(a.ts||0));
   if(!list.length){$('list').innerHTML=`<div class="empty">${txs.length?'No entries match this month and filter.':'No entries yet. Add your first expense above, or tell Claude in chat.'}</div>`;return}
   const by={};for(const t of list)(by[t.date]=by[t.date]||[]).push(t);
@@ -312,7 +318,7 @@ function renderList(){
     const items=by[d],tot=sums(items).e;
     const label=new Date(d+'T00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
     return `<div class="day"><div class="dh"><span>${esc(label)}</span><span class="num">${tot?esc(money(tot))+' spent':''}</span></div>`+
-    items.map(t=>`<div class="tx" tabindex="0" role="button" data-id="${esc(t.id)}"><span class="dot" style="background:${catColor(t.category)}"></span><div><div>${esc(t.note||t.category)}</div><small>${esc(t.note?t.category+' · ':'')}${esc(t.account||'')}${acctKind(t.account)&&acctKind(t.account)!==t.account?' ('+esc(acctKind(t.account))+')':''}</small></div><div class="v ${t.type==='income'?'inc':''}">${t.type==='income'?'+':'−'}${esc(money(t.amount))}</div></div>`).join('')+'</div>';
+    items.map(t=>`<div class="tx" tabindex="0" role="button" data-id="${esc(t.id)}"><span class="dot" style="background:${catColor(t.category)}"></span><div><div>${esc(t.note||catText(t))}</div><small>${esc(t.note?catText(t)+' · ':'')}${esc(t.account||'')}${acctKind(t.account)&&acctKind(t.account)!==t.account?' ('+esc(acctKind(t.account))+')':''}</small></div><div class="v ${t.type==='income'?'inc':''}">${t.type==='income'?'+':'−'}${esc(money(t.amount))}</div></div>`).join('')+'</div>';
   }).join('');
 }
 function renderSummary(){
@@ -320,7 +326,9 @@ function renderSummary(){
   const tot=list.reduce((a,t)=>a+(Number(t.amount)||0),0);
   const group=k=>{const m={};for(const t of list){const n=t[k]||'Unassigned';m[n]=(m[n]||0)+(Number(t.amount)||0)}return Object.entries(m).sort((a,b)=>b[1]-a[1])};
   const bars=(rows,colorFn)=>rows.length?rows.map(([n,v])=>`<div class="hb"><span>${esc(n)}</span><div class="bar"><i style="width:${v/rows[0][1]*100}%;background:${colorFn(n)}"></i></div><span class="num">${esc(money(v))} <small style="color:var(--mute)">${Math.round(v/tot*100)}%</small></span></div>`).join(''):'<div class="empty">Nothing spent this month yet.</div>';
-  $('bycat').innerHTML=bars(group('category'),catColor);
+  const sm={};for(const t of list)if(t.sub){const k=t.category+' › '+t.sub;sm[k]=(sm[k]||0)+(Number(t.amount)||0)}
+  const sr=Object.entries(sm).sort((a,b)=>b[1]-a[1]);
+  $('bycat').innerHTML=bars(group('category'),catColor)+(sr.length?'<div class="kh" style="margin-top:18px">Subcategories</div>'+bars(sr,k=>catColor(k.split(' › ')[0])):'');
   const km={};for(const t of list){const k=acctKind(t.account)||'Other';km[k]=(km[k]||0)+(Number(t.amount)||0)}
   const kr=Object.entries(km).sort((a,b)=>b[1]-a[1]);
   $('byacct').innerHTML=bars(group('account'),()=>'var(--acc)')+(kr.length?'<div class="kh" style="margin-top:18px">By type</div>'+bars(kr,()=>'var(--ok)'):'');
@@ -333,7 +341,7 @@ function renderMasters(){
   const row=(dot,title,sub,attr,name)=>`<div class="mrow"><span>${dot}${esc(title)}${sub?`<small>${esc(sub)}</small>`:''}</span><button class="btn ghost" type="button" data-edit${attr}>Edit</button><button class="btn ghost" type="button" data-rm${attr} aria-label="Remove ${esc(name)}">Remove</button></div>`;
   for(const m of masters)m.render(row);
   const cg=[['Expense',expCats()],['Income',incCats()]];
-  $('cats').innerHTML=cg.map(([l,list])=>list.length?`<div class="kh">${l}</div>`+list.map(c=>{const i=settings.categories.indexOf(c);return row(`<span class="dot" style="display:inline-block;margin-right:8px;background:${catColor(c.name)}"></span>`,c.name,'',`-cat="${i}"`,c.name)}).join(''):'').join('')||'<div class="empty">No categories yet.</div>';
+  $('cats').innerHTML=cg.map(([l,list])=>list.length?`<div class="kh">${l}</div>`+list.map(c=>{const i=settings.categories.indexOf(c);return row(`<span class="dot" style="display:inline-block;margin-right:8px;background:${catColor(c.name)}"></span>`,c.name,subsOf(c.name).join(', '),`-cat="${i}"`,c.name)}).join(''):'').join('')||'<div class="empty">No categories yet.</div>';
 }
 function renderAll(){fillSelects();renderBoard();renderList();renderSummary();renderMasters()}
 
@@ -356,17 +364,19 @@ function startEdit(id){
   $('amount').value=t.amount;$('date').value=t.date;$('noteIn').value=t.note||'';
   if(![...$('cat').options].some(o=>o.value===t.category))$('cat').insertAdjacentHTML('beforeend',`<option>${esc(t.category)}</option>`);
   $('cat').value=t.category;
+  fillSubs(t.sub||'');if(t.sub&&!subsOf(t.category).includes(t.sub)){$('subWrap').hidden=false;$('sub').insertAdjacentHTML('beforeend',`<option>${esc(t.sub)}</option>`);$('sub').value=t.sub}
   if(t.account&&![...$('acct').options].some(o=>o.value===t.account))$('acct').insertAdjacentHTML('beforeend',`<option>${esc(t.account)}</option>`);
   $('acct').value=t.account||'';
   $('f').classList.add('ed');$('edinfo').textContent=`${t.category} on ${t.date}`;$('save').textContent='Save changes';$('cancel').hidden=false;$('del').hidden=false;
   $('f').scrollIntoView({block:'center'});$('amount').focus();
 }
+$('cat').addEventListener('change',()=>fillSubs());
 $('tExp').onclick=()=>setType('expense');$('tInc').onclick=()=>setType('income');
 $('cancel').onclick=resetForm;
 $('f').addEventListener('submit',async ev=>{
   ev.preventDefault();if(!db){toast('Your ledger is not connected yet.');return}
   const amount=Math.round(parseFloat($('amount').value)*100)/100;if(!(amount>0)){$('amount').focus();return}
-  const data={amount,type,category:$('cat').value,account:$('acct').value,date:$('date').value||todayStr(),note:$('noteIn').value.trim()};
+  const data={amount,type,category:$('cat').value,...(!$('subWrap').hidden&&$('sub').value?{sub:$('sub').value}:{}),account:$('acct').value,date:$('date').value||todayStr(),note:$('noteIn').value.trim()};
   $('save').disabled=true;
   try{
     if(editId){const old=txs.find(x=>x.id===editId);await db.doc('tx/'+editId).set({...data,ts:old?.ts||Date.now(),edited:Date.now()});toast('Entry updated')}
@@ -415,18 +425,18 @@ async function renameInTx(field,from,to){
   for(const t of hit){const {id,...d}=t;try{await db.doc('tx/'+id).set({...d,[field]:to})}catch(e){fail(e);break}}
   return hit.length;
 }
-function resetCat(){editCat=-1;$('newCat').value='';$('addCat').textContent='Add';$('cancelCat').hidden=true;$('catBoxT').textContent='Add a category'}
+function resetCat(){editCat=-1;$('newCat').value='';$('newCatSubs').value='';$('addCat').textContent='Add';$('cancelCat').hidden=true;$('catBoxT').textContent='Add a category'}
 $('cancelCat').onclick=resetCat;
 const masters=[acctMaster('accounts','a',KINDS,'Add a card or account',DETAIL),acctMaster('incomeAccounts','r',RKINDS,'Add a receiving account',DETAILR)];
 $('cats').addEventListener('click',e=>{
   const ed=e.target.closest('[data-edit-cat]'),rm=e.target.closest('[data-rm-cat]');
-  if(ed){const c=settings.categories[+ed.dataset.editCat];if(!c)return;editCat=+ed.dataset.editCat;$('newCat').value=c.name;$('newCatType').value=c.income?'income':'expense';$('addCat').textContent='Save';$('cancelCat').hidden=false;$('catBoxT').textContent='Editing '+c.name;$('catBox').scrollIntoView({block:'center'});$('newCat').focus()}
+  if(ed){const c=settings.categories[+ed.dataset.editCat];if(!c)return;editCat=+ed.dataset.editCat;$('newCat').value=c.name;$('newCatType').value=c.income?'income':'expense';$('newCatSubs').value=subsOf(c.name).join(', ');$('addCat').textContent='Save';$('cancelCat').hidden=false;$('catBoxT').textContent='Editing '+c.name;$('catBox').scrollIntoView({block:'center'});$('newCat').focus()}
   if(rm){const c=settings.categories.splice(+rm.dataset.rmCat,1)[0];resetCat();saveSettings();renderAll();toast(`Removed ${c?.name}. Past entries keep it.`)}
 });
 $('addCat').onclick=async()=>{
   const n=$('newCat').value.trim();if(!n)return $('newCat').focus();
   if(settings.categories.some((c,i)=>i!==editCat&&c.name.toLowerCase()===n.toLowerCase()))return toast(`${n} already exists`);
-  const income=$('newCatType').value==='income',obj=income?{name:n,income:true}:{name:n};
+  const income=$('newCatType').value==='income',subs=[...new Set($('newCatSubs').value.split(',').map(x=>x.trim()).filter(Boolean))],obj={name:n,...(income?{income:true}:{}),...(subs.length?{subs}:{})};
   if(editCat>=0){const old=settings.categories[editCat].name;settings.categories[editCat]=obj;resetCat();saveSettings();renderAll();const c=await renameInTx('category',old,n);toast(`Saved ${n}`+(c?`, ${c} entries updated`:''))}
   else{settings.categories.push(obj);resetCat();saveSettings();renderAll();toast(`Added ${n} as ${income?'an income':'an expense'} category`)}
 };
