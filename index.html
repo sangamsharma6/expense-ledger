@@ -105,6 +105,22 @@ h2{font-size:24px;margin-bottom:14px}
 .mrow small{display:block;color:var(--mute);font-size:13px}
 .mrow .btn{height:40px;padding:0 12px}
 .note{font-size:14px;color:var(--mute);max-width:70ch}
+.af{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;align-items:end;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.af .w2{grid-column:span 2}
+.net{font:700 22px "Inter Tight",sans-serif;white-space:nowrap}
+.afigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px;margin:18px 0}
+.afigs div{padding:12px 14px;border:1px solid var(--line);border-radius:10px}
+.afigs b{display:block;font:700 24px "Inter Tight",sans-serif;white-space:nowrap}
+.pend{color:var(--bad)}
+.arow{display:grid;grid-template-columns:5.5em minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:10px 6px;border-bottom:1px solid var(--line)}
+.arow .main{cursor:pointer}
+.arow small{display:block;color:var(--mute);font-size:13px}
+.chip{height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:14px;white-space:nowrap}
+.chip.pd{background:color-mix(in srgb,var(--ok) 18%,var(--bg));border-color:var(--ok)}
+.chip.pn{background:color-mix(in srgb,var(--bad) 15%,var(--bg));border-color:var(--bad)}
+#printArea{display:none}
+@media print{body>*:not(#printArea){display:none!important}#printArea{display:block;color:#000;background:#fff;font:13px/1.4 Inter,sans-serif;padding:0}#printArea h1{font-size:22px;margin:0 0 4px}#printArea table{width:100%;border-collapse:collapse;margin-top:12px}#printArea th,#printArea td{border-bottom:1px solid #ccc;padding:6px 4px;text-align:left}#printArea .r{text-align:right;white-space:nowrap}#printArea tfoot td{font-weight:700;border-top:2px solid #000}}
+@media(max-width:720px){.af{grid-template-columns:repeat(2,minmax(0,1fr))}.arow{grid-template-columns:4.5em minmax(0,1fr) auto}.arow .chip{grid-column:2/-1;justify-self:start}}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;display:none;gap:14px;align-items:center;z-index:9;max-width:calc(100% - 32px)}
 .toast.on{display:flex}
 .toast button{background:none;border:0;color:var(--lime);font-weight:600;cursor:pointer;height:32px}
@@ -160,7 +176,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
 </div></section>
 
 <nav class="tabs" id="tabs">
-  <a href="#transactions">Transactions</a><a href="#summary">Summary</a><a href="#masters">Masters</a>
+  <a href="#transactions">Transactions</a><a href="#summary">Summary</a><a href="#ayushi">Ayushi Expenses</a><a href="#masters">Masters</a>
 </nav>
 
 <main class="band"><div class="wrap">
@@ -174,6 +190,27 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
       <div><h2>By account</h2><div id="byacct"></div></div>
     </div>
     <div style="margin-top:32px"><h2>Last six months</h2><div class="trend" id="trend"></div><div class="tl" id="trendl"></div></div>
+  </section>
+  <section class="view" id="v-ayushi">
+    <h2>Ayushi Expenses</h2>
+    <div class="af" id="af">
+      <label>Date<input id="aDate" type="date"></label>
+      <label class="w2">Item<input id="aItem" maxlength="120" placeholder="Myntra kurta"></label>
+      <label>Amount (₹)<input id="aAmt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="1200"></label>
+      <label>Discount<select id="aDisc"></select></label>
+      <label>Status<select id="aStat"><option value="pending">Pending</option><option value="paid">Paid</option></select></label>
+      <div class="w2"><div class="lbl" style="color:var(--mute);font-size:13px">After discount</div><div class="net" id="aNet">₹0</div><small id="aOff" style="color:var(--mute)"></small></div>
+      <div class="acts w2" style="grid-column:span 4;justify-content:flex-end"><button class="btn" id="aSave" type="button">Add</button><button class="btn ghost" id="aCancel" type="button" hidden>Cancel</button><button class="btn red" id="aDel" type="button" hidden>Delete</button></div>
+    </div>
+    <div class="afigs">
+      <div><span class="note">This month</span><b id="aM">₹0</b></div>
+      <div><span class="note">This month pending</span><b class="pend" id="aMP">₹0</b></div>
+      <div><span class="note">All-time total</span><b id="aT">₹0</b></div>
+      <div><span class="note">All-time pending</span><b class="pend" id="aTP">₹0</b></div>
+    </div>
+    <div class="tools"><select id="aView" aria-label="Show"><option value="month">This month</option><option value="pending">All pending</option><option value="all">All entries</option></select>
+      <button class="btn ghost" id="pMonth" type="button">Print month</button><button class="btn ghost" id="pTotal" type="button">Print total</button><button class="btn ghost" id="pPend" type="button">Print pending</button></div>
+    <div id="aList2"></div>
   </section>
   <section class="view" id="v-masters">
     <div class="cols">
@@ -198,6 +235,12 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
           <label class="full">Subcategories (comma separated, optional)<input id="newCatSubs" placeholder="Blinkit, Flipkart, Amazon, Myntra, Other" maxlength="300"></label>
           <button class="btn" id="addCat" type="button">Add</button><button class="btn ghost" id="cancelCat" type="button" hidden>Cancel</button></div></div>
     </div>
+    <div style="margin-top:32px;max-width:560px"><h2>Discounts</h2><p class="note">Used in Ayushi Expenses. Pick one on an entry to see the amount after discount.</p><div id="dList"></div>
+      <div class="addbox" id="dBox"><div class="full kh" style="margin:0" id="dBoxT">Add a discount</div>
+        <label>Name<input id="dName" maxlength="40" placeholder="Family 10%"></label>
+        <label>Type<select id="dType"><option value="percent">Percent (%)</option><option value="flat">Flat (₹)</option></select></label>
+        <label class="full">Value<input id="dVal" type="number" min="0" step="0.01" placeholder="10"></label>
+        <button class="btn" id="dAdd" type="button">Add</button><button class="btn ghost" id="dCancel" type="button" hidden>Cancel</button></div></div>
     <div style="margin-top:32px"><h2>Export</h2>
       <p class="note">Copies every entry as CSV, ready to paste into a spreadsheet. You can also tell Claude in the project chat, for example "spent 180 on auto, UPI", and it will add the entry here.</p>
       <button class="btn ghost" id="copyCsv" type="button">Copy all as CSV</button></div>
@@ -207,13 +250,14 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
       <button class="btn" id="impBtn" type="button" style="margin-top:8px">Import</button></div>
   </section>
 </div></main>
+<div id="printArea"></div>
 <div class="gate" id="gate"><div><h2>Daily ledger</h2><p id="gatemsg">Sign in with Google to open your private expense ledger.</p><button class="gbtn" id="gsign" type="button">Sign in with Google</button></div></div>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="tundo" type="button">Undo</button></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="config.js?v=3"></script>
+<script src="config.js?v=4"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -227,7 +271,7 @@ const DEFAULTS={currency:'INR',categories:[
  {name:'Food & dining'},{name:'Groceries'},{name:'Transport'},{name:'Rent'},
  {name:'Bills & utilities'},{name:'Shopping'},{name:'Health'},{name:'Entertainment'},
  {name:'Education'},{name:'Other'},{name:'Salary',income:true},{name:'Other income',income:true}],
- accounts:[{name:'Cash',kind:'Cash'}],incomeAccounts:[{name:'Cash',kind:'Cash'}]};
+ accounts:[{name:'Cash',kind:'Cash'}],incomeAccounts:[{name:'Cash',kind:'Cash'}],discounts:[]};
 const RKINDS=['Bank account','Debit card','Credit card','Cash','UPI','Wallet','Other'];
 const isCard=k=>/card/i.test(k);
 const KINDS=['UPI','Credit card','Debit card','Bank account','Wallet','Cash','Other'];
@@ -340,13 +384,14 @@ function renderSummary(){
 function renderMasters(){
   const row=(dot,title,sub,attr,name)=>`<div class="mrow"><span>${dot}${esc(title)}${sub?`<small>${esc(sub)}</small>`:''}</span><button class="btn ghost" type="button" data-edit${attr}>Edit</button><button class="btn ghost" type="button" data-rm${attr} aria-label="Remove ${esc(name)}">Remove</button></div>`;
   for(const m of masters)m.render(row);
+  if(typeof renderDiscounts==='function'&&$('dList'))renderDiscounts();
   const cg=[['Expense',expCats()],['Income',incCats()]];
   $('cats').innerHTML=cg.map(([l,list])=>list.length?`<div class="kh">${l}</div>`+list.map(c=>{const i=settings.categories.indexOf(c);return row(`<span class="dot" style="display:inline-block;margin-right:8px;background:${catColor(c.name)}"></span>`,c.name,subsOf(c.name).join(', '),`-cat="${i}"`,c.name)}).join(''):'').join('')||'<div class="empty">No categories yet.</div>';
 }
-function renderAll(){fillSelects();renderBoard();renderList();renderSummary();renderMasters()}
+function renderAll(){fillSelects();renderBoard();renderList();renderSummary();renderMasters();renderAyushi()}
 
 function showView(){
-  const h=location.hash.slice(1);view=['transactions','summary','masters'].includes(h)?h:'transactions';
+  const h=location.hash.slice(1);view=['transactions','summary','ayushi','masters'].includes(h)?h:'transactions';
   for(const a of $('tabs').children){if(a.getAttribute('href')==='#'+view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
   for(const v of document.querySelectorAll('.view'))v.classList.toggle('on',v.id==='v-'+view);
 }
@@ -457,6 +502,63 @@ $('impBtn').onclick=async()=>{
     $('impText').value='';toast(`Imported ${n} entries`+(j.settings?' and your masters':''));
   }catch(e){fail(e)}finally{$('impBtn').disabled=false}
 };
+let ayx=[],aEdit=null,dEdit=-1;
+const discList=()=>Array.isArray(settings.discounts)?settings.discounts:[];
+const discLabel=d=>d.name+' ('+(d.type==='flat'?money(d.value):Number(d.value)+'%')+')';
+const applyDisc=(amt,d)=>{amt=Number(amt)||0;if(!d)return amt;const off=d.type==='flat'?Number(d.value)||0:amt*(Number(d.value)||0)/100;return Math.max(0,Math.round((amt-off)*100)/100)};
+const netOf=e=>typeof e.net==='number'?e.net:Number(e.amount)||0;
+function aFillDisc(){const cur=$('aDisc').value;$('aDisc').innerHTML='<option value="">No discount</option>'+discList().map((d,i)=>`<option value="${i}">${esc(discLabel(d))}</option>`).join('');if(cur&&discList()[+cur])$('aDisc').value=cur}
+function aCalc(){const amt=Number($('aAmt').value)||0,d=discList()[+$('aDisc').value];const net=$('aDisc').value===''?amt:applyDisc(amt,d);$('aNet').textContent=money(net);$('aOff').textContent=amt&&net<amt?`${money(amt-net)} off ${money(amt)}`:''}
+function aReset(){aEdit=null;$('aItem').value='';$('aAmt').value='';$('aDisc').value='';$('aStat').value='pending';$('aDate').value=todayStr();$('aSave').textContent='Add';$('aCancel').hidden=true;$('aDel').hidden=true;aCalc()}
+function aRows(mode){const key=curKey();let l=[...ayx];if(mode==='month')l=l.filter(e=>String(e.date||'').startsWith(key));if(mode==='pending')l=l.filter(e=>e.status!=='paid');return l.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.ts||0)-(a.ts||0))}
+const sumNet=l=>l.reduce((a,e)=>a+netOf(e),0);
+function renderAyushi(){
+  if(!$('aList2'))return;aFillDisc();aCalc();
+  const m=aRows('month'),all=ayx;
+  $('aM').textContent=money(sumNet(m));$('aMP').textContent=money(sumNet(m.filter(e=>e.status!=='paid')));
+  $('aT').textContent=money(sumNet(all));$('aTP').textContent=money(sumNet(all.filter(e=>e.status!=='paid')));
+  $('aView').options[0].textContent=new Date(ym[0],ym[1],1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+  const l=aRows($('aView').value);
+  $('aList2').innerHTML=l.length?l.map(e=>{const dl=new Date(e.date+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});const disc=e.discountName?` · ${e.discountName}, was ${money(e.amount)}`:'';const pd=e.status==='paid';
+    return `<div class="arow"><span class="note">${esc(dl)}</span><div class="main" data-aid="${esc(e.id)}" tabindex="0" role="button">${esc(e.item||'Expense')}<small>${esc(disc.slice(3))}</small></div><b class="num">${esc(money(netOf(e)))}</b><button class="chip ${pd?'pd':'pn'}" type="button" data-tog="${esc(e.id)}">${pd?'Paid':'Pending'}</button></div>`}).join(''):'<div class="empty">No Ayushi expenses here yet.</div>';
+}
+$('aAmt').addEventListener('input',aCalc);$('aDisc').addEventListener('change',aCalc);$('aView').addEventListener('change',renderAyushi);
+$('aCancel').onclick=aReset;
+$('aSave').onclick=async()=>{
+  if(!db)return;const amount=Math.round(parseFloat($('aAmt').value)*100)/100;if(!(amount>0))return $('aAmt').focus();
+  const d=$('aDisc').value===''?null:discList()[+$('aDisc').value];
+  const data={date:$('aDate').value||todayStr(),item:$('aItem').value.trim(),amount,net:applyDisc(amount,d),status:$('aStat').value,...(d?{discountName:d.name,discountType:d.type,discountValue:Number(d.value)||0}:{})};
+  $('aSave').disabled=true;
+  try{if(aEdit){const old=ayx.find(x=>x.id===aEdit);await db.doc('ayushi/'+aEdit).set({...data,ts:old?.ts||Date.now(),...(data.status==='paid'?{paidOn:old?.paidOn||todayStr()}:{})});toast('Entry updated')}
+    else{await db.collection('ayushi').add({...data,ts:Date.now(),...(data.status==='paid'?{paidOn:todayStr()}:{})});toast(`Added ${money(data.net)} for Ayushi`)}
+    aReset()}catch(e){fail(e)}finally{$('aSave').disabled=false}
+};
+$('aDel').onclick=async()=>{if(!aEdit||!db)return;const t=ayx.find(x=>x.id===aEdit);try{await db.doc('ayushi/'+aEdit).delete();aReset();toast('Entry deleted')}catch(e){fail(e)}};
+$('aList2').addEventListener('click',async ev=>{
+  const tg=ev.target.closest('[data-tog]');
+  if(tg){const e=ayx.find(x=>x.id===tg.dataset.tog);if(!e||!db)return;const {id,...d}=e;const paid=e.status!=='paid';try{await db.doc('ayushi/'+id).set({...d,status:paid?'paid':'pending',...(paid?{paidOn:todayStr()}:{paidOn:null})});toast(paid?'Marked paid':'Marked pending')}catch(er){fail(er)}return}
+  const m=ev.target.closest('[data-aid]');if(!m)return;const e=ayx.find(x=>x.id===m.dataset.aid);if(!e)return;
+  aEdit=e.id;$('aDate').value=e.date;$('aItem').value=e.item||'';$('aAmt').value=e.amount;$('aStat').value=e.status==='paid'?'paid':'pending';
+  const di=discList().findIndex(d=>d.name===e.discountName);$('aDisc').value=di>=0?String(di):'';aCalc();
+  $('aSave').textContent='Save changes';$('aCancel').hidden=false;$('aDel').hidden=false;$('af').scrollIntoView({block:'center'});
+});
+function printList(title,l){
+  const rows=l.map(e=>`<tr><td>${esc(e.date)}</td><td>${esc(e.item||'')}</td><td class="r">${esc(money(e.amount))}</td><td>${esc(e.discountName||'')}</td><td class="r">${esc(money(netOf(e)))}</td><td>${e.status==='paid'?'Paid':'Pending'}</td></tr>`).join('');
+  const pend=sumNet(l.filter(e=>e.status!=='paid'));
+  $('printArea').innerHTML=`<h1>Ayushi Expenses: ${esc(title)}</h1><div>Printed ${esc(new Date().toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'}))} · ${l.length} entries</div><table><thead><tr><th>Date</th><th>Item</th><th class="r">Amount</th><th>Discount</th><th class="r">After discount</th><th>Status</th></tr></thead><tbody>${rows||'<tr><td colspan="6">No entries</td></tr>'}</tbody><tfoot><tr><td colspan="4">Total</td><td class="r">${esc(money(sumNet(l)))}</td><td></td></tr><tr><td colspan="4">Pending</td><td class="r">${esc(money(pend))}</td><td></td></tr></tfoot></table>`;
+  window.print();
+}
+$('pMonth').onclick=()=>printList(new Date(ym[0],ym[1],1).toLocaleDateString('en-IN',{month:'long',year:'numeric'}),[...aRows('month')].reverse());
+$('pTotal').onclick=()=>printList('All entries',[...aRows('all')].reverse());
+$('pPend').onclick=()=>printList('Pending',[...aRows('pending')].reverse());
+function dReset(){dEdit=-1;$('dName').value='';$('dVal').value='';$('dType').value='percent';$('dAdd').textContent='Add';$('dCancel').hidden=true;$('dBoxT').textContent='Add a discount'}
+function renderDiscounts(){$('dList').innerHTML=discList().map((d,i)=>`<div class="mrow"><span>${esc(discLabel(d))}</span><button class="btn ghost" type="button" data-dedit="${i}">Edit</button><button class="btn ghost" type="button" data-drm="${i}">Remove</button></div>`).join('')||'<div class="empty">No discounts yet.</div>'}
+$('dCancel').onclick=dReset;
+$('dAdd').onclick=()=>{const name=$('dName').value.trim(),value=Number($('dVal').value);if(!name)return $('dName').focus();if(!(value>0))return $('dVal').focus();const type=$('dType').value;if(type==='percent'&&value>100)return toast('Percent must be 100 or less');
+  if(!Array.isArray(settings.discounts))settings.discounts=[];const obj={name,type,value};if(dEdit>=0)settings.discounts[dEdit]=obj;else settings.discounts.push(obj);dReset();saveSettings();renderAll();toast(`Saved ${name}`)};
+$('dList').addEventListener('click',e=>{const ed=e.target.closest('[data-dedit]'),rm=e.target.closest('[data-drm]');
+  if(ed){const d=discList()[+ed.dataset.dedit];if(!d)return;dEdit=+ed.dataset.dedit;$('dName').value=d.name;$('dType').value=d.type;$('dVal').value=d.value;$('dAdd').textContent='Save';$('dCancel').hidden=false;$('dBoxT').textContent='Editing '+d.name}
+  if(rm){const d=settings.discounts.splice(+rm.dataset.drm,1)[0];dReset();saveSettings();renderAll();toast(`Removed ${d?.name}. Past entries keep their amounts.`)}});
 let fs=null,unsubs=[];
 function startData(uid){
   const base=fs.doc('users/'+uid);
@@ -464,9 +566,10 @@ function startData(uid){
   $('save').disabled=false;
   const timer=setTimeout(()=>{$('status').textContent='Your data can’t be reached yet. Entries may be out of date.'},10000);
   unsubs.push(db.doc('meta/settings').onSnapshot(s=>{
-    if(s.exists){const d=s.data();settings={currency:'INR',categories:Array.isArray(d.categories)?structuredClone(d.categories):structuredClone(DEFAULTS.categories),accounts:Array.isArray(d.accounts)?normAccts(d.accounts):normAccts(DEFAULTS.accounts),incomeAccounts:Array.isArray(d.incomeAccounts)?normAccts(d.incomeAccounts):normAccts(DEFAULTS.incomeAccounts)}}
+    if(s.exists){const d=s.data();settings={currency:'INR',categories:Array.isArray(d.categories)?structuredClone(d.categories):structuredClone(DEFAULTS.categories),accounts:Array.isArray(d.accounts)?normAccts(d.accounts):normAccts(DEFAULTS.accounts),incomeAccounts:Array.isArray(d.incomeAccounts)?normAccts(d.incomeAccounts):normAccts(DEFAULTS.incomeAccounts),discounts:Array.isArray(d.discounts)?structuredClone(d.discounts):[]}}
     renderAll();
   },()=>{}));
+  unsubs.push(db.collection('ayushi').orderBy('date','desc').limit(2000).onSnapshot(s=>{ayx=s.docs.map(d=>({id:d.id,...d.data()}));renderAyushi()},()=>{}));
   unsubs.push(db.collection('tx').orderBy('date','desc').limit(2000).onSnapshot({includeMetadataChanges:true},s=>{
     txs=s.docs.map(d=>({id:d.id,...d.data()}));
     if(!s.metadata.fromCache){clearTimeout(timer);$('status').textContent=''}
@@ -485,7 +588,7 @@ function startData(uid){
   auth.onAuthStateChanged(u=>{
     for(const f of unsubs)f();unsubs=[];db=null;
     $('gate').classList.toggle('on',!u);$('signout').hidden=!u;
-    if(u)startData(u.uid);else{txs=[];settings=structuredClone(DEFAULTS);renderAll()}
+    if(u)startData(u.uid);else{txs=[];ayx=[];settings=structuredClone(DEFAULTS);renderAll()}
   });
 })();
 }
