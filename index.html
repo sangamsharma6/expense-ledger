@@ -239,6 +239,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
       <label>Date<input id="aDate" type="date"></label>
       <label class="w2">Item<input id="aItem" maxlength="120" placeholder="Myntra kurta"></label>
       <label>Amount (₹)<input id="aAmt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="1200"></label>
+      <label>Category<select id="aCat"></select></label>
       <label>Discount<select id="aDisc"></select></label>
       <label>Status<select id="aStat"><option value="pending">Pending</option><option value="paid">Paid</option></select></label>
       <div class="w2"><div class="lbl" style="color:var(--mute);font-size:13px">After discount</div><div class="net" id="ayNet">₹0</div><small id="aOff" style="color:var(--mute)"></small></div>
@@ -251,7 +252,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
       <div><span class="note">All-time pending</span><b class="pend" id="aTP">₹0</b></div>
       <div><span class="note">Saved with discounts</span><b style="color:var(--ok)" id="aSv">₹0</b></div>
     </div>
-    <div class="tools"><div class="mn"><button type="button" id="aPrev" aria-label="Previous month">‹</button><b id="aMon"></b><button type="button" id="aNext" aria-label="Next month">›</button></div><select id="aView" aria-label="Show"><option value="month">This month</option><option value="pending">All pending</option><option value="all">All entries</option></select>
+    <div class="tools"><div class="mn"><button type="button" id="aPrev" aria-label="Previous month">‹</button><b id="aMon"></b><button type="button" id="aNext" aria-label="Next month">›</button></div><select id="aCatF" aria-label="Filter by category"></select><select id="aView" aria-label="Show"><option value="month">This month</option><option value="pending">All pending</option><option value="all">All entries</option></select>
       <button class="btn ghost" id="pMonth" type="button">Print month</button><button class="btn ghost" id="pTotal" type="button">Print total</button><button class="btn ghost" id="pPend" type="button">Print pending</button></div>
     <div id="aList2"></div>
   </section>
@@ -278,7 +279,9 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
           <label class="full">Subcategories (comma separated, optional)<input id="newCatSubs" placeholder="Blinkit, Flipkart, Amazon, Myntra, Other" maxlength="300"></label>
           <button class="btn" id="addCat" type="button">Add</button><button class="btn ghost" id="cancelCat" type="button" hidden>Cancel</button></div></div>
     </div>
-    <div style="margin-top:32px;max-width:560px"><h2>Discounts</h2><p class="note">Used in Ayushi Expenses. Pick one on an entry to see the amount after discount.</p><div id="dList"></div>
+    <div style="margin-top:32px;max-width:560px"><h2>Ayushi Expenses Categories</h2><p class="note">Used to group Ayushi entries. Not shown on PDFs.</p><div id="acList"></div>
+      <div class="addbox"><div class="full kh" style="margin:0" id="acBoxT">Add a category</div><label class="full">Name<input id="acName" maxlength="40" placeholder="Clothes"></label><button class="btn" id="acAdd" type="button">Add</button><button class="btn ghost" id="acCancel" type="button" hidden>Cancel</button></div></div>
+    <div style="margin-top:32px;max-width:560px"><h2>Discounts</h2><p class="note">Saved presets for Ayushi Expenses. You can also pick any percent from 1% to 100% directly on an entry.</p><div id="dList"></div>
       <div class="addbox" id="dBox"><div class="full kh" style="margin:0" id="dBoxT">Add a discount</div>
         <label>Name<input id="dName" maxlength="40" placeholder="Family 10%"></label>
         <label>Type<select id="dType"><option value="percent">Percent (%)</option><option value="flat">Flat (₹)</option></select></label>
@@ -301,7 +304,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="config.js?v=11"></script>
+<script src="config.js?v=12"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -315,7 +318,7 @@ const DEFAULTS={currency:'INR',categories:[
  {name:'Food & dining'},{name:'Groceries'},{name:'Transport'},{name:'Rent'},
  {name:'Bills & utilities'},{name:'Shopping'},{name:'Health'},{name:'Entertainment'},
  {name:'Education'},{name:'Other'},{name:'Salary',income:true},{name:'Other income',income:true}],
- accounts:[{name:'Cash',kind:'Cash'}],incomeAccounts:[{name:'Cash',kind:'Cash'}],discounts:[]};
+ accounts:[{name:'Cash',kind:'Cash'}],incomeAccounts:[{name:'Cash',kind:'Cash'}],discounts:[],ayCats:[]};
 const RKINDS=['Bank account','Debit card','Credit card','Cash','UPI','Wallet','Other'];
 const isCard=k=>/card/i.test(k);
 const KINDS=['UPI','Credit card','Debit card','Bank account','Wallet','Cash','Other'];
@@ -551,13 +554,19 @@ const discLabel=d=>d.name+' ('+(d.type==='flat'?money(d.value):Number(d.value)+'
 const applyDisc=(amt,d)=>{amt=Number(amt)||0;if(!d)return amt;const off=d.type==='flat'?Number(d.value)||0:amt*(Number(d.value)||0)/100;return Math.max(0,Math.round((amt-off)*100)/100)};
 const discHidden=e=>!!e.discountName&&discList().find(d=>d.name===e.discountName)?.show===false;
 const netOf=e=>typeof e.net==='number'?e.net:Number(e.amount)||0;
-function aFillDisc(){const cur=$('aDisc').value;$('aDisc').innerHTML='<option value="">No discount</option>'+discList().map((d,i)=>`<option value="${i}">${esc(discLabel(d))}</option>`).join('');if(cur&&discList()[+cur])$('aDisc').value=cur}
-function aCalc(){const amt=Number($('aAmt').value)||0,d=discList()[+$('aDisc').value];const net=$('aDisc').value===''?amt:applyDisc(amt,d);$('ayNet').textContent=money(net);$('aOff').textContent=amt&&net<amt?`Original ${money(amt)} · you save ${money(amt-net)}`:''}
-function aReset(){aEdit=null;$('aItem').value='';$('aAmt').value='';$('aDisc').value='';$('aStat').value='pending';$('aDate').value=todayStr();$('aSave').textContent='Add';$('ayCancel').hidden=true;$('aDel').hidden=true;aCalc()}
-function aRows(mode){const key=curKey();let l=[...ayx];if(mode==='month')l=l.filter(e=>String(e.date||'').startsWith(key));if(mode==='pending')l=l.filter(e=>e.status!=='paid');return l.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.ts||0)-(a.ts||0))}
+const pctOpts=sel=>Array.from({length:100},(_,k)=>k+1).map(n=>`<option value="p:${n}" ${sel==='p:'+n?'selected':''}>${n}%</option>`).join('');
+const discOptions=sel=>'<option value="">No discount</option>'+(discList().length?'<optgroup label="From Masters">'+discList().map((d,i)=>`<option value="${i}" ${sel===String(i)?'selected':''}>${esc(discLabel(d))}</option>`).join('')+'</optgroup>':'')+'<optgroup label="Choose a percent">'+pctOpts(sel)+'</optgroup>';
+const discFromVal=v=>{if(!v||v==='keep')return null;if(v.startsWith('p:')){const n=Math.min(100,Math.max(1,parseInt(v.slice(2))||0));return {name:n+'%',type:'percent',value:n}}return discList()[+v]||null};
+const valOfEntry=e=>{if(!e.discountName)return '';const i=discList().findIndex(d=>d.name===e.discountName);if(i>=0)return String(i);if(e.discountType==='percent'&&e.discountName===Number(e.discountValue)+'%')return 'p:'+Number(e.discountValue);return 'keep'};
+const ayCats=()=>Array.isArray(settings.ayCats)?settings.ayCats.filter(x=>typeof x==='string'&&x):[];
+function aFillCats(){for(const [id,first] of [['aCat','No category'],['aCatF','All categories']]){const el=$(id);const cur=el.value;el.innerHTML=`<option value="">${first}</option>`+(id==='aCatF'?'<option value="__none">No category</option>':'')+ayCats().map(c=>`<option>${esc(c)}</option>`).join('');if([...el.options].some(o=>o.value===cur))el.value=cur}}
+function aFillDisc(){const cur=$('aDisc').value;$('aDisc').innerHTML=discOptions(cur);if(cur&&![...$('aDisc').options].some(o=>o.value===cur))$('aDisc').value=''}
+function aCalc(){const amt=Number($('aAmt').value)||0,d=discFromVal($('aDisc').value);const net=applyDisc(amt,d);$('ayNet').textContent=money(net);$('aOff').textContent=amt&&net<amt?`Original ${money(amt)} · you save ${money(amt-net)}`:''}
+function aReset(){aEdit=null;$('aItem').value='';$('aAmt').value='';$('aDisc').value='';$('aCat').value='';$('aStat').value='pending';$('aDate').value=todayStr();$('aSave').textContent='Add';$('ayCancel').hidden=true;$('aDel').hidden=true;aCalc()}
+function aRows(mode){const key=curKey();let l=[...ayx];if(mode==='month')l=l.filter(e=>String(e.date||'').startsWith(key));if(mode==='pending')l=l.filter(e=>e.status!=='paid');const cf=$('aCatF')?.value;if(cf)l=l.filter(e=>cf==='__none'?!e.category:e.category===cf);return l.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.ts||0)-(a.ts||0))}
 const sumNet=l=>l.reduce((a,e)=>a+netOf(e),0);
 function renderAyushi(){
-  if(!$('aList2'))return;aFillDisc();aCalc();
+  if(!$('aList2'))return;aFillCats();aFillDisc();aCalc();renderAyCats();
   const m=aRows('month'),all=ayx;
   $('aM').textContent=money(sumNet(m));$('aMP').textContent=money(sumNet(m.filter(e=>e.status!=='paid')));
   $('aT').textContent=money(sumNet(all));$('aTP').textContent=money(sumNet(all.filter(e=>e.status!=='paid')));$('aSv').textContent=money(all.reduce((a,e)=>a+Math.max(0,(Number(e.amount)||0)-netOf(e)),0));
@@ -566,16 +575,28 @@ function renderAyushi(){
   const l=aRows($('aView').value);
   $('aList2').innerHTML=l.length?l.map(e=>{const dl=new Date(e.date+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});const disc=e.discountName?` · ${e.discountName}, was ${money(e.amount)}`:'';const pd=e.status==='paid';
     const orig=Number(e.amount)||0,net=netOf(e),hid=discHidden(e),off=!hid&&orig-net>0.004;
-    const di=discList().findIndex(x=>x.name===e.discountName);
-    const sel=`<select data-rdisc="${esc(e.id)}" aria-label="Discount for ${esc(e.item||'entry')}"><option value="">No discount</option>${discList().map((x,i)=>`<option value="${i}" ${i===di?'selected':''}>${esc(discLabel(x))}</option>`).join('')}${e.discountName&&di<0?`<option value="keep" selected>${esc(e.discountName)} (removed)</option>`:''}</select>`;
-    return `<div class="arow"><span class="note">${esc(dl)}</span><div class="main" data-aid="${esc(e.id)}" tabindex="0" role="button">${esc(e.item||'Expense')}${e.discountName&&!hid?`<small>${esc(e.discountName)}</small>`:''}</div>${sel}<div class="pr">${off?`<s>${esc(money(orig))}</s>`:''}<b>${esc(money(net))}</b>${off?`<span class="save">You save ${esc(money(orig-net))}</span>`:''}</div><button class="chip ${pd?'pd':'pn'}" type="button" data-tog="${esc(e.id)}">${pd?'Paid':'Pending'}</button></div>`}).join(''):'<div class="empty">No Ayushi expenses here yet.</div>';
+    const ev=valOfEntry(e);
+    const sel=`<select data-rdisc="${esc(e.id)}" aria-label="Discount for ${esc(e.item||'entry')}">${discOptions(ev)}${ev==='keep'?`<option value="keep" selected>${esc(e.discountName)} (removed)</option>`:''}</select>`;
+    return `<div class="arow"><span class="note">${esc(dl)}</span><div class="main" data-aid="${esc(e.id)}" tabindex="0" role="button">${esc(e.item||'Expense')}<small>${esc(e.category||'No category')}${e.discountName&&!hid?' · '+esc(e.discountName)+' off':''}</small></div>${sel}<div class="pr">${off?`<s>${esc(money(orig))}</s>`:''}<b>${esc(money(net))}</b>${off?`<span class="save">You save ${esc(money(orig-net))}</span>`:''}</div><button class="chip ${pd?'pd':'pn'}" type="button" data-tog="${esc(e.id)}">${pd?'Paid':'Pending'}</button></div>`}).join(''):'<div class="empty">No Ayushi expenses here yet.</div>';
 }
+let acEdit=-1;
+function renderAyCats(){$('acList').innerHTML=ayCats().map((c,i)=>`<div class="mrow"><span>${esc(c)}</span><button class="btn ghost" type="button" data-acedit="${i}">Edit</button><button class="btn ghost" type="button" data-acrm="${i}">Remove</button></div>`).join('')||'<div class="empty">No categories yet. Entries show as No category.</div>'}
+function acReset(){acEdit=-1;$('acName').value='';$('acAdd').textContent='Add';$('acCancel').hidden=true;$('acBoxT').textContent='Add a category'}
+$('acCancel').onclick=acReset;
+$('acName').addEventListener('keydown',e=>{if(e.key==='Enter')$('acAdd').click()});
+$('acAdd').onclick=async()=>{const n=$('acName').value.trim();if(!n)return $('acName').focus();const list=ayCats();if(list.some((c,i)=>i!==acEdit&&c.toLowerCase()===n.toLowerCase()))return toast(`${n} already exists`);
+  const old=acEdit>=0?list[acEdit]:null;if(old!==null)list[acEdit]=n;else list.push(n);settings.ayCats=list;acReset();saveSettings();renderAll();
+  if(old&&old!==n&&db){const hit=ayx.filter(e=>e.category===old);for(const e of hit){const {id,...d}=e;try{await db.doc('ayushi/'+id).set({...d,category:n})}catch(er){fail(er);break}}toast(`Renamed to ${n}`+(hit.length?`, ${hit.length} entries updated`:''))}else toast(`Saved ${n}`)};
+$('acList').addEventListener('click',e=>{const ed=e.target.closest('[data-acedit]'),rm=e.target.closest('[data-acrm]');
+  if(ed){const c=ayCats()[+ed.dataset.acedit];if(c==null)return;acEdit=+ed.dataset.acedit;$('acName').value=c;$('acAdd').textContent='Save';$('acCancel').hidden=false;$('acBoxT').textContent='Editing '+c;$('acName').focus()}
+  if(rm){const list=ayCats();const c=list.splice(+rm.dataset.acrm,1)[0];settings.ayCats=list;acReset();saveSettings();renderAll();toast(`Removed ${c}. Its entries keep the name.`)}});
+$('aCatF').addEventListener('change',renderAyushi);
 $('aAmt').addEventListener('input',aCalc);$('aDisc').addEventListener('change',aCalc);$('aView').addEventListener('change',renderAyushi);
 $('ayCancel').onclick=aReset;
 $('aSave').onclick=async()=>{
   if(!db)return;const amount=Math.round(parseFloat($('aAmt').value)*100)/100;if(!(amount>0))return $('aAmt').focus();
-  const d=$('aDisc').value===''?null:discList()[+$('aDisc').value];
-  const data={date:$('aDate').value||todayStr(),item:$('aItem').value.trim(),amount,net:applyDisc(amount,d),status:$('aStat').value,...(d?{discountName:d.name,discountType:d.type,discountValue:Number(d.value)||0}:{})};
+  const d=discFromVal($('aDisc').value);
+  const data={date:$('aDate').value||todayStr(),item:$('aItem').value.trim(),...($('aCat').value?{category:$('aCat').value}:{}),amount,net:applyDisc(amount,d),status:$('aStat').value,...(d?{discountName:d.name,discountType:d.type,discountValue:Number(d.value)||0}:{})};
   $('aSave').disabled=true;
   try{if(aEdit){const old=ayx.find(x=>x.id===aEdit);await db.doc('ayushi/'+aEdit).set({...data,ts:old?.ts||Date.now(),...(data.status==='paid'?{paidOn:old?.paidOn||todayStr()}:{})});toast('Entry updated')}
     else{await db.collection('ayushi').add({...data,ts:Date.now(),...(data.status==='paid'?{paidOn:todayStr()}:{})});toast(`Added ${money(data.net)} for Ayushi`)}
@@ -588,12 +609,12 @@ $('aList2').addEventListener('click',async ev=>{
   if(tg){const e=ayx.find(x=>x.id===tg.dataset.tog);if(!e||!db)return;const {id,...d}=e;const paid=e.status!=='paid';try{await db.doc('ayushi/'+id).set({...d,status:paid?'paid':'pending',...(paid?{paidOn:todayStr()}:{paidOn:null})});toast(paid?'Marked paid':'Marked pending')}catch(er){fail(er)}return}
   const m=ev.target.closest('[data-aid]');if(!m)return;const e=ayx.find(x=>x.id===m.dataset.aid);if(!e)return;
   aEdit=e.id;$('aDate').value=e.date;$('aItem').value=e.item||'';$('aAmt').value=e.amount;$('aStat').value=e.status==='paid'?'paid':'pending';
-  const di=discList().findIndex(d=>d.name===e.discountName);$('aDisc').value=di>=0?String(di):'';aCalc();
+  const v=valOfEntry(e);$('aDisc').value=v==='keep'?'':v;if(e.category&&!ayCats().includes(e.category))$('aCat').insertAdjacentHTML('beforeend',`<option>${esc(e.category)}</option>`);$('aCat').value=e.category||'';aCalc();
   $('aSave').textContent='Save changes';$('ayCancel').hidden=false;$('aDel').hidden=false;$('af').scrollIntoView({block:'center'});
 });
 $('aList2').addEventListener('change',async ev=>{
   const sl=ev.target.closest('[data-rdisc]');if(!sl||!db||sl.value==='keep')return;const e=ayx.find(x=>x.id===sl.dataset.rdisc);if(!e)return;
-  const {id,discountName,discountType,discountValue,...rest}=e;const d=sl.value===''?null:discList()[+sl.value];
+  const {id,discountName,discountType,discountValue,...rest}=e;const d=discFromVal(sl.value);
   const data={...rest,net:applyDisc(rest.amount,d),...(d?{discountName:d.name,discountType:d.type,discountValue:Number(d.value)||0}:{})};
   sl.disabled=true;try{await db.doc('ayushi/'+id).set(data);toast(d?`${d.name} applied: ${money(data.net)}`:'Discount removed')}catch(er){fail(er);renderAyushi()}
 });
@@ -655,7 +676,7 @@ function startData(uid){
   $('save').disabled=false;
   const timer=setTimeout(()=>{$('status').textContent='Your data can’t be reached yet. Entries may be out of date.'},10000);
   unsubs.push(db.doc('meta/settings').onSnapshot(s=>{
-    if(s.exists){const d=s.data();settings={currency:'INR',categories:Array.isArray(d.categories)?structuredClone(d.categories):structuredClone(DEFAULTS.categories),accounts:Array.isArray(d.accounts)?normAccts(d.accounts):normAccts(DEFAULTS.accounts),incomeAccounts:Array.isArray(d.incomeAccounts)?normAccts(d.incomeAccounts):normAccts(DEFAULTS.incomeAccounts),discounts:Array.isArray(d.discounts)?structuredClone(d.discounts):[]}}
+    if(s.exists){const d=s.data();settings={currency:'INR',categories:Array.isArray(d.categories)?structuredClone(d.categories):structuredClone(DEFAULTS.categories),accounts:Array.isArray(d.accounts)?normAccts(d.accounts):normAccts(DEFAULTS.accounts),incomeAccounts:Array.isArray(d.incomeAccounts)?normAccts(d.incomeAccounts):normAccts(DEFAULTS.incomeAccounts),discounts:Array.isArray(d.discounts)?structuredClone(d.discounts):[],ayCats:Array.isArray(d.ayCats)?[...d.ayCats]:[]}}
     renderAll();
   },()=>{}));
   unsubs.push(db.collection('tasks').orderBy('ts','desc').limit(1000).onSnapshot(s=>{tasks=s.docs.map(d=>({id:d.id,...d.data()}));renderTasks();renderDash()},()=>{}));
