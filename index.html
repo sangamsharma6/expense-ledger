@@ -283,6 +283,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
         <label>Name<input id="dName" maxlength="40" placeholder="Family 10%"></label>
         <label>Type<select id="dType"><option value="percent">Percent (%)</option><option value="flat">Flat (₹)</option></select></label>
         <label class="full">Value<input id="dVal" type="number" min="0" step="0.01" placeholder="10"></label>
+        <label class="full" style="display:flex;align-items:center;gap:10px;color:var(--ink);font-size:15px"><input id="dShow" type="checkbox" checked style="width:22px;height:22px;accent-color:var(--g)">Show this discount on entries and prints</label>
         <button class="btn" id="dAdd" type="button">Add</button><button class="btn ghost" id="dCancel" type="button" hidden>Cancel</button></div></div>
     <div style="margin-top:32px"><h2>Export</h2>
       <p class="note">Copies every entry as CSV, ready to paste into a spreadsheet. You can also tell Claude in the project chat, for example "spent 180 on auto, UPI", and it will add the entry here.</p>
@@ -300,7 +301,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="config.js?v=8"></script>
+<script src="config.js?v=9"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -548,6 +549,7 @@ let ayx=[],aEdit=null,dEdit=-1;
 const discList=()=>Array.isArray(settings.discounts)?settings.discounts:[];
 const discLabel=d=>d.name+' ('+(d.type==='flat'?money(d.value):Number(d.value)+'%')+')';
 const applyDisc=(amt,d)=>{amt=Number(amt)||0;if(!d)return amt;const off=d.type==='flat'?Number(d.value)||0:amt*(Number(d.value)||0)/100;return Math.max(0,Math.round((amt-off)*100)/100)};
+const discHidden=e=>!!e.discountName&&discList().find(d=>d.name===e.discountName)?.show===false;
 const netOf=e=>typeof e.net==='number'?e.net:Number(e.amount)||0;
 function aFillDisc(){const cur=$('aDisc').value;$('aDisc').innerHTML='<option value="">No discount</option>'+discList().map((d,i)=>`<option value="${i}">${esc(discLabel(d))}</option>`).join('');if(cur&&discList()[+cur])$('aDisc').value=cur}
 function aCalc(){const amt=Number($('aAmt').value)||0,d=discList()[+$('aDisc').value];const net=$('aDisc').value===''?amt:applyDisc(amt,d);$('ayNet').textContent=money(net);$('aOff').textContent=amt&&net<amt?`Original ${money(amt)} · you save ${money(amt-net)}`:''}
@@ -563,10 +565,10 @@ function renderAyushi(){
   $('aView').options[0].textContent=new Date(ym[0],ym[1],1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});
   const l=aRows($('aView').value);
   $('aList2').innerHTML=l.length?l.map(e=>{const dl=new Date(e.date+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});const disc=e.discountName?` · ${e.discountName}, was ${money(e.amount)}`:'';const pd=e.status==='paid';
-    const orig=Number(e.amount)||0,net=netOf(e),off=orig-net>0.004;
+    const orig=Number(e.amount)||0,net=netOf(e),hid=discHidden(e),off=!hid&&orig-net>0.004;
     const di=discList().findIndex(x=>x.name===e.discountName);
     const sel=`<select data-rdisc="${esc(e.id)}" aria-label="Discount for ${esc(e.item||'entry')}"><option value="">No discount</option>${discList().map((x,i)=>`<option value="${i}" ${i===di?'selected':''}>${esc(discLabel(x))}</option>`).join('')}${e.discountName&&di<0?`<option value="keep" selected>${esc(e.discountName)} (removed)</option>`:''}</select>`;
-    return `<div class="arow"><span class="note">${esc(dl)}</span><div class="main" data-aid="${esc(e.id)}" tabindex="0" role="button">${esc(e.item||'Expense')}${e.discountName?`<small>${esc(e.discountName)}</small>`:''}</div>${sel}<div class="pr">${off?`<s>${esc(money(orig))}</s>`:''}<b>${esc(money(net))}</b>${off?`<span class="save">You save ${esc(money(orig-net))}</span>`:''}</div><button class="chip ${pd?'pd':'pn'}" type="button" data-tog="${esc(e.id)}">${pd?'Paid':'Pending'}</button></div>`}).join(''):'<div class="empty">No Ayushi expenses here yet.</div>';
+    return `<div class="arow"><span class="note">${esc(dl)}</span><div class="main" data-aid="${esc(e.id)}" tabindex="0" role="button">${esc(e.item||'Expense')}${e.discountName&&!hid?`<small>${esc(e.discountName)}</small>`:''}</div>${sel}<div class="pr">${off?`<s>${esc(money(orig))}</s>`:''}<b>${esc(money(net))}</b>${off?`<span class="save">You save ${esc(money(orig-net))}</span>`:''}</div><button class="chip ${pd?'pd':'pn'}" type="button" data-tog="${esc(e.id)}">${pd?'Paid':'Pending'}</button></div>`}).join(''):'<div class="empty">No Ayushi expenses here yet.</div>';
 }
 $('aAmt').addEventListener('input',aCalc);$('aDisc').addEventListener('change',aCalc);$('aView').addEventListener('change',renderAyushi);
 $('ayCancel').onclick=aReset;
@@ -596,7 +598,7 @@ $('aList2').addEventListener('change',async ev=>{
   sl.disabled=true;try{await db.doc('ayushi/'+id).set(data);toast(d?`${d.name} applied: ${money(data.net)}`:'Discount removed')}catch(er){fail(er);renderAyushi()}
 });
 function printList(title,l){
-  const rows=l.map(e=>`<tr><td>${esc(e.date)}</td><td>${esc(e.item||'')}</td><td class="r">${esc(money(e.amount))}</td><td>${esc(e.discountName||'')}</td><td class="r">${esc(money(netOf(e)))}</td><td>${e.status==='paid'?'Paid':'Pending'}</td></tr>`).join('');
+  const rows=l.map(e=>{const h=discHidden(e);return `<tr><td>${esc(e.date)}</td><td>${esc(e.item||'')}</td><td class="r">${esc(money(h?netOf(e):e.amount))}</td><td>${esc(h?'':e.discountName||'')}</td><td class="r">${esc(money(netOf(e)))}</td><td>${e.status==='paid'?'Paid':'Pending'}</td></tr>`}).join('');
   const pend=sumNet(l.filter(e=>e.status!=='paid'));
   $('printArea').innerHTML=`<h1>Ayushi Expenses: ${esc(title)}</h1><div>Printed ${esc(new Date().toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'}))} · ${l.length} entries</div><table><thead><tr><th>Date</th><th>Item</th><th class="r">Amount</th><th>Discount</th><th class="r">After discount</th><th>Status</th></tr></thead><tbody>${rows||'<tr><td colspan="6">No entries</td></tr>'}</tbody><tfoot><tr><td colspan="4">Total</td><td class="r">${esc(money(sumNet(l)))}</td><td></td></tr><tr><td colspan="4">Pending</td><td class="r">${esc(money(pend))}</td><td></td></tr></tfoot></table>`;
   window.print();
@@ -604,13 +606,13 @@ function printList(title,l){
 $('pMonth').onclick=()=>printList(new Date(ym[0],ym[1],1).toLocaleDateString('en-IN',{month:'long',year:'numeric'}),[...aRows('month')].reverse());
 $('pTotal').onclick=()=>printList('All entries',[...aRows('all')].reverse());
 $('pPend').onclick=()=>printList('Pending',[...aRows('pending')].reverse());
-function dReset(){dEdit=-1;$('dName').value='';$('dVal').value='';$('dType').value='percent';$('dAdd').textContent='Add';$('dCancel').hidden=true;$('dBoxT').textContent='Add a discount'}
-function renderDiscounts(){$('dList').innerHTML=discList().map((d,i)=>`<div class="mrow"><span>${esc(discLabel(d))}</span><button class="btn ghost" type="button" data-dedit="${i}">Edit</button><button class="btn ghost" type="button" data-drm="${i}">Remove</button></div>`).join('')||'<div class="empty">No discounts yet.</div>'}
+function dReset(){dEdit=-1;$('dShow').checked=true;$('dName').value='';$('dVal').value='';$('dType').value='percent';$('dAdd').textContent='Add';$('dCancel').hidden=true;$('dBoxT').textContent='Add a discount'}
+function renderDiscounts(){$('dList').innerHTML=discList().map((d,i)=>`<div class="mrow"><span>${esc(discLabel(d))}${d.show===false?'<small>Hidden on entries and prints</small>':''}</span><button class="btn ghost" type="button" data-dedit="${i}">Edit</button><button class="btn ghost" type="button" data-drm="${i}">Remove</button></div>`).join('')||'<div class="empty">No discounts yet.</div>'}
 $('dCancel').onclick=dReset;
 $('dAdd').onclick=()=>{const name=$('dName').value.trim(),value=Number($('dVal').value);if(!name)return $('dName').focus();if(!(value>0))return $('dVal').focus();const type=$('dType').value;if(type==='percent'&&value>100)return toast('Percent must be 100 or less');
-  if(!Array.isArray(settings.discounts))settings.discounts=[];const obj={name,type,value};if(dEdit>=0)settings.discounts[dEdit]=obj;else settings.discounts.push(obj);dReset();saveSettings();renderAll();toast(`Saved ${name}`)};
+  if(!Array.isArray(settings.discounts))settings.discounts=[];const obj={name,type,value,...($('dShow').checked?{}:{show:false})};if(dEdit>=0)settings.discounts[dEdit]=obj;else settings.discounts.push(obj);dReset();saveSettings();renderAll();toast(`Saved ${name}`)};
 $('dList').addEventListener('click',e=>{const ed=e.target.closest('[data-dedit]'),rm=e.target.closest('[data-drm]');
-  if(ed){const d=discList()[+ed.dataset.dedit];if(!d)return;dEdit=+ed.dataset.dedit;$('dName').value=d.name;$('dType').value=d.type;$('dVal').value=d.value;$('dAdd').textContent='Save';$('dCancel').hidden=false;$('dBoxT').textContent='Editing '+d.name}
+  if(ed){const d=discList()[+ed.dataset.dedit];if(!d)return;dEdit=+ed.dataset.dedit;$('dName').value=d.name;$('dType').value=d.type;$('dVal').value=d.value;$('dShow').checked=d.show!==false;$('dAdd').textContent='Save';$('dCancel').hidden=false;$('dBoxT').textContent='Editing '+d.name}
   if(rm){const d=settings.discounts.splice(+rm.dataset.drm,1)[0];dReset();saveSettings();renderAll();toast(`Removed ${d?.name}. Past entries keep their amounts.`)}});
 let tasks=[],tEdit=null;
 const dueTxt=d=>d?new Date(d+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'}):'';
