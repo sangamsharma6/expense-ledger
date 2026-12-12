@@ -164,7 +164,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
 </head>
 <body>
 <section class="band dash"><div class="wrap">
-  <div class="dhd"><h1>Hello, <span id="dName">there</span></h1><button class="out" id="signout2" type="button">Sign out</button></div>
+  <div class="dhd"><h1>Hello, <span id="dHello">there</span></h1><button class="out" id="signout2" type="button">Sign out</button></div>
   <div class="dgrid">
     <a class="dcard" href="#transactions"><h3>Expenses Tracker</h3><div class="big" id="dSpent">₹0</div><div class="lbl" id="dSpentL">Spent this month</div><span class="go">Open tracker</span></a>
     <a class="dcard alert" href="#ayushi"><h3>Ayushi Pending Amount</h3><div class="big" id="dPend">₹0</div><div class="lbl" id="dPendL">Pending</div><span class="go">Open Ayushi Expenses</span></a>
@@ -236,8 +236,8 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
       <label>Amount (₹)<input id="aAmt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="1200"></label>
       <label>Discount<select id="aDisc"></select></label>
       <label>Status<select id="aStat"><option value="pending">Pending</option><option value="paid">Paid</option></select></label>
-      <div class="w2"><div class="lbl" style="color:var(--mute);font-size:13px">After discount</div><div class="net" id="aNet">₹0</div><small id="aOff" style="color:var(--mute)"></small></div>
-      <div class="acts w2" style="grid-column:span 4;justify-content:flex-end"><button class="btn" id="aSave" type="button">Add</button><button class="btn ghost" id="aCancel" type="button" hidden>Cancel</button><button class="btn red" id="aDel" type="button" hidden>Delete</button></div>
+      <div class="w2"><div class="lbl" style="color:var(--mute);font-size:13px">After discount</div><div class="net" id="ayNet">₹0</div><small id="aOff" style="color:var(--mute)"></small></div>
+      <div class="acts w2" style="grid-column:span 4;justify-content:flex-end"><button class="btn" id="aSave" type="button">Add</button><button class="btn ghost" id="ayCancel" type="button" hidden>Cancel</button><button class="btn red" id="aDel" type="button" hidden>Delete</button></div>
     </div>
     <div class="afigs">
       <div><span class="note">This month</span><b id="aM">₹0</b></div>
@@ -294,7 +294,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="config.js?v=6"></script>
+<script src="config.js?v=7"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -544,8 +544,8 @@ const discLabel=d=>d.name+' ('+(d.type==='flat'?money(d.value):Number(d.value)+'
 const applyDisc=(amt,d)=>{amt=Number(amt)||0;if(!d)return amt;const off=d.type==='flat'?Number(d.value)||0:amt*(Number(d.value)||0)/100;return Math.max(0,Math.round((amt-off)*100)/100)};
 const netOf=e=>typeof e.net==='number'?e.net:Number(e.amount)||0;
 function aFillDisc(){const cur=$('aDisc').value;$('aDisc').innerHTML='<option value="">No discount</option>'+discList().map((d,i)=>`<option value="${i}">${esc(discLabel(d))}</option>`).join('');if(cur&&discList()[+cur])$('aDisc').value=cur}
-function aCalc(){const amt=Number($('aAmt').value)||0,d=discList()[+$('aDisc').value];const net=$('aDisc').value===''?amt:applyDisc(amt,d);$('aNet').textContent=money(net);$('aOff').textContent=amt&&net<amt?`${money(amt-net)} off ${money(amt)}`:''}
-function aReset(){aEdit=null;$('aItem').value='';$('aAmt').value='';$('aDisc').value='';$('aStat').value='pending';$('aDate').value=todayStr();$('aSave').textContent='Add';$('aCancel').hidden=true;$('aDel').hidden=true;aCalc()}
+function aCalc(){const amt=Number($('aAmt').value)||0,d=discList()[+$('aDisc').value];const net=$('aDisc').value===''?amt:applyDisc(amt,d);$('ayNet').textContent=money(net);$('aOff').textContent=amt&&net<amt?`${money(amt-net)} off ${money(amt)}`:''}
+function aReset(){aEdit=null;$('aItem').value='';$('aAmt').value='';$('aDisc').value='';$('aStat').value='pending';$('aDate').value=todayStr();$('aSave').textContent='Add';$('ayCancel').hidden=true;$('aDel').hidden=true;aCalc()}
 function aRows(mode){const key=curKey();let l=[...ayx];if(mode==='month')l=l.filter(e=>String(e.date||'').startsWith(key));if(mode==='pending')l=l.filter(e=>e.status!=='paid');return l.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.ts||0)-(a.ts||0))}
 const sumNet=l=>l.reduce((a,e)=>a+netOf(e),0);
 function renderAyushi(){
@@ -560,7 +560,7 @@ function renderAyushi(){
     return `<div class="arow"><span class="note">${esc(dl)}</span><div class="main" data-aid="${esc(e.id)}" tabindex="0" role="button">${esc(e.item||'Expense')}<small>${esc(disc.slice(3))}</small></div><b class="num">${esc(money(netOf(e)))}</b><button class="chip ${pd?'pd':'pn'}" type="button" data-tog="${esc(e.id)}">${pd?'Paid':'Pending'}</button></div>`}).join(''):'<div class="empty">No Ayushi expenses here yet.</div>';
 }
 $('aAmt').addEventListener('input',aCalc);$('aDisc').addEventListener('change',aCalc);$('aView').addEventListener('change',renderAyushi);
-$('aCancel').onclick=aReset;
+$('ayCancel').onclick=aReset;
 $('aSave').onclick=async()=>{
   if(!db)return;const amount=Math.round(parseFloat($('aAmt').value)*100)/100;if(!(amount>0))return $('aAmt').focus();
   const d=$('aDisc').value===''?null:discList()[+$('aDisc').value];
@@ -577,7 +577,7 @@ $('aList2').addEventListener('click',async ev=>{
   const m=ev.target.closest('[data-aid]');if(!m)return;const e=ayx.find(x=>x.id===m.dataset.aid);if(!e)return;
   aEdit=e.id;$('aDate').value=e.date;$('aItem').value=e.item||'';$('aAmt').value=e.amount;$('aStat').value=e.status==='paid'?'paid':'pending';
   const di=discList().findIndex(d=>d.name===e.discountName);$('aDisc').value=di>=0?String(di):'';aCalc();
-  $('aSave').textContent='Save changes';$('aCancel').hidden=false;$('aDel').hidden=false;$('af').scrollIntoView({block:'center'});
+  $('aSave').textContent='Save changes';$('ayCancel').hidden=false;$('aDel').hidden=false;$('af').scrollIntoView({block:'center'});
 });
 function printList(title,l){
   const rows=l.map(e=>`<tr><td>${esc(e.date)}</td><td>${esc(e.item||'')}</td><td class="r">${esc(money(e.amount))}</td><td>${esc(e.discountName||'')}</td><td class="r">${esc(money(netOf(e)))}</td><td>${e.status==='paid'?'Paid':'Pending'}</td></tr>`).join('');
@@ -654,7 +654,7 @@ function startData(uid){
   auth.onAuthStateChanged(u=>{
     for(const f of unsubs)f();unsubs=[];db=null;
     $('gate').classList.toggle('on',!u);$('signout').hidden=!u;
-    if(u){$('dName').textContent=(u.displayName||'there').split(' ')[0];startData(u.uid)}else{txs=[];ayx=[];tasks=[];settings=structuredClone(DEFAULTS);renderAll()}
+    if(u){$('dHello').textContent=(u.displayName||'there').split(' ')[0];startData(u.uid)}else{txs=[];ayx=[];tasks=[];settings=structuredClone(DEFAULTS);renderAll()}
   });
 })();
 }
