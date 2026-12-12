@@ -121,6 +121,28 @@ h2{font-size:24px;margin-bottom:14px}
 #printArea{display:none}
 @media print{body>*:not(#printArea){display:none!important}#printArea{display:block;color:#000;background:#fff;font:13px/1.4 Inter,sans-serif;padding:0}#printArea h1{font-size:22px;margin:0 0 4px}#printArea table{width:100%;border-collapse:collapse;margin-top:12px}#printArea th,#printArea td{border-bottom:1px solid #ccc;padding:6px 4px;text-align:left}#printArea .r{text-align:right;white-space:nowrap}#printArea tfoot td{font-weight:700;border-top:2px solid #000}}
 @media(max-width:720px){.af{grid-template-columns:repeat(2,minmax(0,1fr))}.arow{grid-template-columns:4.5em minmax(0,1fr) auto}.arow .chip{grid-column:2/-1;justify-self:start}}
+.dash{background:var(--g);color:#fff}
+.dhd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}
+.dgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.dcard{display:flex;flex-direction:column;gap:10px;min-height:190px;padding:20px;border-radius:14px;background:#ffffff14;border:1px solid #ffffff30;color:#fff;text-decoration:none;transition:background .2s}
+.dcard:hover,.dcard:focus-visible{background:#ffffff24}
+.dcard h3{margin:0;font:600 18px "Inter Tight",sans-serif;color:#cfe6dd}
+.dcard .big{font-size:clamp(34px,4.5vw,48px)}
+.dcard .lbl{margin-top:auto}
+.dcard .go{font-weight:600;color:var(--lime)}
+.dcard.alert .big{color:#ffb3a6}
+.dtasks{list-style:none;margin:0;padding:0;font-size:14px;color:#e6f5c8}
+.dtasks li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-view=home] .top,body[data-view=home] .add,body[data-view=ayushi] .top,body[data-view=ayushi] .add,body[data-view=tasks] .top,body[data-view=tasks] .add{display:none}
+body:not([data-view=home]) .dash{display:none}
+.trow{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:10px 6px;border-bottom:1px solid var(--line)}
+.trow input[type=checkbox]{width:22px;height:22px;accent-color:var(--g)}
+.trow.done .tt{text-decoration:line-through;color:var(--mute)}
+.trow small{display:block;color:var(--mute);font-size:13px}
+.trow .over{color:var(--bad);font-weight:600}
+.trow .btn{height:36px;padding:0 10px}
+.mn{display:flex;align-items:center;gap:6px}.mn button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:18px;cursor:pointer}.mn b{white-space:nowrap;min-width:8em;text-align:center}
+@media(max-width:820px){.dgrid{grid-template-columns:minmax(0,1fr)}.dcard{min-height:0}}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;display:none;gap:14px;align-items:center;z-index:9;max-width:calc(100% - 32px)}
 .toast.on{display:flex}
 .toast button{background:none;border:0;color:var(--lime);font-weight:600;cursor:pointer;height:32px}
@@ -141,6 +163,14 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
 </style>
 </head>
 <body>
+<section class="band dash"><div class="wrap">
+  <div class="dhd"><h1>Hello, <span id="dName">there</span></h1><button class="out" id="signout2" type="button">Sign out</button></div>
+  <div class="dgrid">
+    <a class="dcard" href="#transactions"><h3>Expenses Tracker</h3><div class="big" id="dSpent">₹0</div><div class="lbl" id="dSpentL">Spent this month</div><span class="go">Open tracker</span></a>
+    <a class="dcard alert" href="#ayushi"><h3>Ayushi Pending Amount</h3><div class="big" id="dPend">₹0</div><div class="lbl" id="dPendL">Pending</div><span class="go">Open Ayushi Expenses</span></a>
+    <a class="dcard" href="#tasks"><h3>My Tasks</h3><div class="big" id="dTasks">0</div><ul class="dtasks" id="dTaskList"></ul><span class="go">Open tasks</span></a>
+  </div>
+</div></section>
 <header class="band top"><div class="wrap">
   <div class="hd">
     <h1>Daily ledger</h1>
@@ -176,10 +206,17 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
 </div></section>
 
 <nav class="tabs" id="tabs">
-  <a href="#transactions">Transactions</a><a href="#summary">Summary</a><a href="#ayushi">Ayushi Expenses</a><a href="#masters">Masters</a>
+  <a href="#home">Home</a><a href="#transactions">Transactions</a><a href="#summary">Summary</a><a href="#ayushi">Ayushi Expenses</a><a href="#tasks">My Tasks</a><a href="#masters">Masters</a>
 </nav>
 
 <main class="band"><div class="wrap">
+  <section class="view" id="v-home"></section>
+  <section class="view" id="v-tasks">
+    <h2>My Tasks</h2>
+    <div class="af"><label class="w2" style="grid-column:span 3">Task<input id="tTitle" maxlength="160" placeholder="Pay electricity bill"></label><label>Due date (optional)<input id="tDue" type="date"></label><div class="acts w2"><button class="btn" id="tAdd" type="button">Add task</button><button class="btn ghost" id="tCancel" type="button" hidden>Cancel</button></div></div>
+    <div class="tools" style="margin-top:16px"><select id="tView" aria-label="Show tasks"><option value="open">Open</option><option value="done">Done</option><option value="all">All</option></select></div>
+    <div id="tList"></div>
+  </section>
   <section class="view" id="v-transactions">
     <div class="tools"><input id="q" type="search" placeholder="Search notes, categories, accounts" aria-label="Search"><select id="fcat" aria-label="Filter by category"></select></div>
     <div id="list"></div>
@@ -208,7 +245,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
       <div><span class="note">All-time total</span><b id="aT">₹0</b></div>
       <div><span class="note">All-time pending</span><b class="pend" id="aTP">₹0</b></div>
     </div>
-    <div class="tools"><select id="aView" aria-label="Show"><option value="month">This month</option><option value="pending">All pending</option><option value="all">All entries</option></select>
+    <div class="tools"><div class="mn"><button type="button" id="aPrev" aria-label="Previous month">‹</button><b id="aMon"></b><button type="button" id="aNext" aria-label="Next month">›</button></div><select id="aView" aria-label="Show"><option value="month">This month</option><option value="pending">All pending</option><option value="all">All entries</option></select>
       <button class="btn ghost" id="pMonth" type="button">Print month</button><button class="btn ghost" id="pTotal" type="button">Print total</button><button class="btn ghost" id="pPend" type="button">Print pending</button></div>
     <div id="aList2"></div>
   </section>
@@ -257,7 +294,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="config.js?v=5"></script>
+<script src="config.js?v=6"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -388,10 +425,10 @@ function renderMasters(){
   const cg=[['Expense',expCats()],['Income',incCats()]];
   $('cats').innerHTML=cg.map(([l,list])=>list.length?`<div class="kh">${l}</div>`+list.map(c=>{const i=settings.categories.indexOf(c);return row(`<span class="dot" style="display:inline-block;margin-right:8px;background:${catColor(c.name)}"></span>`,c.name,subsOf(c.name).join(', '),`-cat="${i}"`,c.name)}).join(''):'').join('')||'<div class="empty">No categories yet.</div>';
 }
-function renderAll(){fillSelects();renderBoard();renderList();renderSummary();renderMasters();renderAyushi()}
+function renderAll(){fillSelects();renderBoard();renderList();renderSummary();renderMasters();renderAyushi();renderTasks();renderDash()}
 
 function showView(){
-  const h=location.hash.slice(1);view=['transactions','summary','ayushi','masters'].includes(h)?h:'transactions';
+  const h=location.hash.slice(1);view=['home','transactions','summary','ayushi','tasks','masters'].includes(h)?h:'home';document.body.dataset.view=view;
   for(const a of $('tabs').children){if(a.getAttribute('href')==='#'+view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
   for(const v of document.querySelectorAll('.view'))v.classList.toggle('on',v.id==='v-'+view);
 }
@@ -516,6 +553,7 @@ function renderAyushi(){
   const m=aRows('month'),all=ayx;
   $('aM').textContent=money(sumNet(m));$('aMP').textContent=money(sumNet(m.filter(e=>e.status!=='paid')));
   $('aT').textContent=money(sumNet(all));$('aTP').textContent=money(sumNet(all.filter(e=>e.status!=='paid')));
+  $('aMon').textContent=new Date(ym[0],ym[1],1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});
   $('aView').options[0].textContent=new Date(ym[0],ym[1],1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});
   const l=aRows($('aView').value);
   $('aList2').innerHTML=l.length?l.map(e=>{const dl=new Date(e.date+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});const disc=e.discountName?` · ${e.discountName}, was ${money(e.amount)}`:'';const pd=e.status==='paid';
@@ -558,6 +596,33 @@ $('dAdd').onclick=()=>{const name=$('dName').value.trim(),value=Number($('dVal')
 $('dList').addEventListener('click',e=>{const ed=e.target.closest('[data-dedit]'),rm=e.target.closest('[data-drm]');
   if(ed){const d=discList()[+ed.dataset.dedit];if(!d)return;dEdit=+ed.dataset.dedit;$('dName').value=d.name;$('dType').value=d.type;$('dVal').value=d.value;$('dAdd').textContent='Save';$('dCancel').hidden=false;$('dBoxT').textContent='Editing '+d.name}
   if(rm){const d=settings.discounts.splice(+rm.dataset.drm,1)[0];dReset();saveSettings();renderAll();toast(`Removed ${d?.name}. Past entries keep their amounts.`)}});
+let tasks=[],tEdit=null;
+const dueTxt=d=>d?new Date(d+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'}):'';
+function renderTasks(){
+  if(!$('tList'))return;const v=$('tView').value,td=todayStr();
+  let l=tasks.filter(t=>v==='all'||(v==='done'?t.done:!t.done));
+  l.sort((a,b)=>(a.done-b.done)||((a.due||'9999')<(b.due||'9999')?-1:(a.due||'9999')>(b.due||'9999')?1:(b.ts||0)-(a.ts||0)));
+  $('tList').innerHTML=l.length?l.map(t=>{const over=!t.done&&t.due&&t.due<td;return `<div class="trow ${t.done?'done':''}"><input type="checkbox" data-tdone="${esc(t.id)}" ${t.done?'checked':''} aria-label="Mark done"><div class="tt">${esc(t.title)}${t.due?`<small class="${over?'over':''}">${over?'Overdue · ':'Due '}${esc(dueTxt(t.due))}</small>`:''}</div><button class="btn ghost" type="button" data-tedit="${esc(t.id)}">Edit</button><button class="btn ghost" type="button" data-trm="${esc(t.id)}">Delete</button></div>`}).join(''):`<div class="empty">${v==='done'?'No finished tasks yet.':'Nothing to do. Add a task above.'}</div>`;
+}
+function tReset(){tEdit=null;$('tTitle').value='';$('tDue').value='';$('tAdd').textContent='Add task';$('tCancel').hidden=true}
+$('tCancel').onclick=tReset;$('tView').addEventListener('change',renderTasks);
+$('tTitle').addEventListener('keydown',e=>{if(e.key==='Enter')$('tAdd').click()});
+$('tAdd').onclick=async()=>{if(!db)return;const title=$('tTitle').value.trim();if(!title)return $('tTitle').focus();const due=$('tDue').value;
+  $('tAdd').disabled=true;try{if(tEdit){const o=tasks.find(x=>x.id===tEdit);await db.doc('tasks/'+tEdit).set({title,due,done:!!o?.done,ts:o?.ts||Date.now()});toast('Task updated')}else{await db.collection('tasks').add({title,due,done:false,ts:Date.now()});toast('Task added')}tReset()}catch(e){fail(e)}finally{$('tAdd').disabled=false}};
+$('tList').addEventListener('click',async e=>{
+  const c=e.target.closest('[data-tdone]'),ed=e.target.closest('[data-tedit]'),rm=e.target.closest('[data-trm]');
+  if(c){const t=tasks.find(x=>x.id===c.dataset.tdone);if(!t||!db)return;const {id,...d}=t;try{await db.doc('tasks/'+id).set({...d,done:c.checked,...(c.checked?{doneOn:todayStr()}:{doneOn:null})})}catch(er){fail(er)}}
+  if(ed){const t=tasks.find(x=>x.id===ed.dataset.tedit);if(!t)return;tEdit=t.id;$('tTitle').value=t.title;$('tDue').value=t.due||'';$('tAdd').textContent='Save';$('tCancel').hidden=false;$('tTitle').focus()}
+  if(rm){const t=tasks.find(x=>x.id===rm.dataset.trm);if(!t||!db)return;try{await db.doc('tasks/'+t.id).delete();toast('Task deleted')}catch(er){fail(er)}}
+});
+function renderDash(){
+  if(!$('dSpent'))return;const key=curKey(),m=monthTx(key),{e}=sums(m);
+  $('dSpent').textContent=money(e);$('dSpentL').textContent=`Spent in ${new Date(ym[0],ym[1],1).toLocaleDateString('en-IN',{month:'long'})} · ${m.length} ${m.length===1?'entry':'entries'}`;
+  const pend=ayx.filter(x=>x.status!=='paid');$('dPend').textContent=money(sumNet(pend));$('dPendL').textContent=`${pend.length} pending ${pend.length===1?'entry':'entries'}`;
+  const open=tasks.filter(t=>!t.done).sort((a,b)=>(a.due||'9999')<(b.due||'9999')?-1:1);$('dTasks').textContent=open.length+' open';
+  $('dTaskList').innerHTML=open.slice(0,3).map(t=>`<li>${esc(t.title)}${t.due?' · '+esc(dueTxt(t.due)):''}</li>`).join('');
+}
+$('aPrev').onclick=()=>$('prev').click();$('aNext').onclick=()=>$('next').click();
 $('date').value=todayStr();showView();renderAll();
 let fs=null,unsubs=[];
 function startData(uid){
@@ -569,7 +634,8 @@ function startData(uid){
     if(s.exists){const d=s.data();settings={currency:'INR',categories:Array.isArray(d.categories)?structuredClone(d.categories):structuredClone(DEFAULTS.categories),accounts:Array.isArray(d.accounts)?normAccts(d.accounts):normAccts(DEFAULTS.accounts),incomeAccounts:Array.isArray(d.incomeAccounts)?normAccts(d.incomeAccounts):normAccts(DEFAULTS.incomeAccounts),discounts:Array.isArray(d.discounts)?structuredClone(d.discounts):[]}}
     renderAll();
   },()=>{}));
-  unsubs.push(db.collection('ayushi').orderBy('date','desc').limit(2000).onSnapshot(s=>{ayx=s.docs.map(d=>({id:d.id,...d.data()}));renderAyushi()},()=>{}));
+  unsubs.push(db.collection('tasks').orderBy('ts','desc').limit(1000).onSnapshot(s=>{tasks=s.docs.map(d=>({id:d.id,...d.data()}));renderTasks();renderDash()},()=>{}));
+  unsubs.push(db.collection('ayushi').orderBy('date','desc').limit(2000).onSnapshot(s=>{ayx=s.docs.map(d=>({id:d.id,...d.data()}));renderAyushi();renderDash()},()=>{}));
   unsubs.push(db.collection('tx').orderBy('date','desc').limit(2000).onSnapshot({includeMetadataChanges:true},s=>{
     txs=s.docs.map(d=>({id:d.id,...d.data()}));
     if(!s.metadata.fromCache){clearTimeout(timer);$('status').textContent=''}
@@ -583,12 +649,12 @@ function startData(uid){
   fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
   const auth=firebase.auth();
   $('gsign').onclick=async()=>{const p=new firebase.auth.GoogleAuthProvider();try{await auth.signInWithPopup(p)}catch(e){if(/popup/.test(e.code||''))auth.signInWithRedirect(p);else $('gatemsg').textContent='Sign-in failed: '+(e.message||e.code)}};
-  $('signout').onclick=()=>auth.signOut();
+  $('signout').onclick=()=>auth.signOut();$('signout2').onclick=()=>auth.signOut();
   $('save').disabled=true;
   auth.onAuthStateChanged(u=>{
     for(const f of unsubs)f();unsubs=[];db=null;
     $('gate').classList.toggle('on',!u);$('signout').hidden=!u;
-    if(u)startData(u.uid);else{txs=[];ayx=[];settings=structuredClone(DEFAULTS);renderAll()}
+    if(u){$('dName').textContent=(u.displayName||'there').split(' ')[0];startData(u.uid)}else{txs=[];ayx=[];tasks=[];settings=structuredClone(DEFAULTS);renderAll()}
   });
 })();
 }
