@@ -257,7 +257,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="config.js?v=4"></script>
+<script src="config.js?v=5"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -491,7 +491,6 @@ $('copyCsv').onclick=async()=>{
   try{await navigator.clipboard.writeText(rows.map(r=>r.map(q).join(',')).join('\n'));toast(`Copied ${txs.length} entries`)}catch{toast('Copy was blocked by the browser')}
 };
 
-$('date').value=todayStr();showView();renderAll();
 
 $('impBtn').onclick=async()=>{
   if(!db)return;let j;try{j=JSON.parse($('impText').value)}catch{return toast('That is not valid JSON')}
@@ -559,6 +558,7 @@ $('dAdd').onclick=()=>{const name=$('dName').value.trim(),value=Number($('dVal')
 $('dList').addEventListener('click',e=>{const ed=e.target.closest('[data-dedit]'),rm=e.target.closest('[data-drm]');
   if(ed){const d=discList()[+ed.dataset.dedit];if(!d)return;dEdit=+ed.dataset.dedit;$('dName').value=d.name;$('dType').value=d.type;$('dVal').value=d.value;$('dAdd').textContent='Save';$('dCancel').hidden=false;$('dBoxT').textContent='Editing '+d.name}
   if(rm){const d=settings.discounts.splice(+rm.dataset.drm,1)[0];dReset();saveSettings();renderAll();toast(`Removed ${d?.name}. Past entries keep their amounts.`)}});
+$('date').value=todayStr();showView();renderAll();
 let fs=null,unsubs=[];
 function startData(uid){
   const base=fs.doc('users/'+uid);
