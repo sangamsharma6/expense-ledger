@@ -112,7 +112,12 @@ h2{font-size:24px;margin-bottom:14px}
 .afigs div{padding:12px 14px;border:1px solid var(--line);border-radius:10px}
 .afigs b{display:block;font:700 24px "Inter Tight",sans-serif;white-space:nowrap}
 .pend{color:var(--bad)}
-.arow{display:grid;grid-template-columns:5.5em minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:10px 6px;border-bottom:1px solid var(--line)}
+.arow{display:grid;grid-template-columns:5.5em minmax(0,1fr) 12em 9em auto;gap:12px;align-items:center;padding:12px 6px;border-bottom:1px solid var(--line)}
+.arow select{height:40px;font-size:14px}
+.pr{text-align:right;white-space:nowrap;line-height:1.2}
+.pr s{display:block;color:var(--mute);font-size:15px}
+.pr b{display:block;font:700 22px "Inter Tight",sans-serif}
+.pr .save{display:block;color:var(--ok);font-size:13px;font-weight:600}
 .arow .main{cursor:pointer}
 .arow small{display:block;color:var(--mute);font-size:13px}
 .chip{height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:14px;white-space:nowrap}
@@ -120,7 +125,7 @@ h2{font-size:24px;margin-bottom:14px}
 .chip.pn{background:color-mix(in srgb,var(--bad) 15%,var(--bg));border-color:var(--bad)}
 #printArea{display:none}
 @media print{body>*:not(#printArea){display:none!important}#printArea{display:block;color:#000;background:#fff;font:13px/1.4 Inter,sans-serif;padding:0}#printArea h1{font-size:22px;margin:0 0 4px}#printArea table{width:100%;border-collapse:collapse;margin-top:12px}#printArea th,#printArea td{border-bottom:1px solid #ccc;padding:6px 4px;text-align:left}#printArea .r{text-align:right;white-space:nowrap}#printArea tfoot td{font-weight:700;border-top:2px solid #000}}
-@media(max-width:720px){.af{grid-template-columns:repeat(2,minmax(0,1fr))}.arow{grid-template-columns:4.5em minmax(0,1fr) auto}.arow .chip{grid-column:2/-1;justify-self:start}}
+@media(max-width:720px){.af{grid-template-columns:repeat(2,minmax(0,1fr))}.arow{grid-template-columns:4.2em minmax(0,1fr) auto}.arow select{grid-column:2/3;grid-row:2}.arow .pr{grid-column:3;grid-row:1}.arow .chip{grid-column:3;grid-row:2;justify-self:end}}
 .dash{background:var(--g);color:#fff}
 .dhd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}
 .dgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
@@ -244,6 +249,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
       <div><span class="note">This month pending</span><b class="pend" id="aMP">₹0</b></div>
       <div><span class="note">All-time total</span><b id="aT">₹0</b></div>
       <div><span class="note">All-time pending</span><b class="pend" id="aTP">₹0</b></div>
+      <div><span class="note">Saved with discounts</span><b style="color:var(--ok)" id="aSv">₹0</b></div>
     </div>
     <div class="tools"><div class="mn"><button type="button" id="aPrev" aria-label="Previous month">‹</button><b id="aMon"></b><button type="button" id="aNext" aria-label="Next month">›</button></div><select id="aView" aria-label="Show"><option value="month">This month</option><option value="pending">All pending</option><option value="all">All entries</option></select>
       <button class="btn ghost" id="pMonth" type="button">Print month</button><button class="btn ghost" id="pTotal" type="button">Print total</button><button class="btn ghost" id="pPend" type="button">Print pending</button></div>
@@ -294,7 +300,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="config.js?v=7"></script>
+<script src="config.js?v=8"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -544,7 +550,7 @@ const discLabel=d=>d.name+' ('+(d.type==='flat'?money(d.value):Number(d.value)+'
 const applyDisc=(amt,d)=>{amt=Number(amt)||0;if(!d)return amt;const off=d.type==='flat'?Number(d.value)||0:amt*(Number(d.value)||0)/100;return Math.max(0,Math.round((amt-off)*100)/100)};
 const netOf=e=>typeof e.net==='number'?e.net:Number(e.amount)||0;
 function aFillDisc(){const cur=$('aDisc').value;$('aDisc').innerHTML='<option value="">No discount</option>'+discList().map((d,i)=>`<option value="${i}">${esc(discLabel(d))}</option>`).join('');if(cur&&discList()[+cur])$('aDisc').value=cur}
-function aCalc(){const amt=Number($('aAmt').value)||0,d=discList()[+$('aDisc').value];const net=$('aDisc').value===''?amt:applyDisc(amt,d);$('ayNet').textContent=money(net);$('aOff').textContent=amt&&net<amt?`${money(amt-net)} off ${money(amt)}`:''}
+function aCalc(){const amt=Number($('aAmt').value)||0,d=discList()[+$('aDisc').value];const net=$('aDisc').value===''?amt:applyDisc(amt,d);$('ayNet').textContent=money(net);$('aOff').textContent=amt&&net<amt?`Original ${money(amt)} · you save ${money(amt-net)}`:''}
 function aReset(){aEdit=null;$('aItem').value='';$('aAmt').value='';$('aDisc').value='';$('aStat').value='pending';$('aDate').value=todayStr();$('aSave').textContent='Add';$('ayCancel').hidden=true;$('aDel').hidden=true;aCalc()}
 function aRows(mode){const key=curKey();let l=[...ayx];if(mode==='month')l=l.filter(e=>String(e.date||'').startsWith(key));if(mode==='pending')l=l.filter(e=>e.status!=='paid');return l.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.ts||0)-(a.ts||0))}
 const sumNet=l=>l.reduce((a,e)=>a+netOf(e),0);
@@ -552,12 +558,15 @@ function renderAyushi(){
   if(!$('aList2'))return;aFillDisc();aCalc();
   const m=aRows('month'),all=ayx;
   $('aM').textContent=money(sumNet(m));$('aMP').textContent=money(sumNet(m.filter(e=>e.status!=='paid')));
-  $('aT').textContent=money(sumNet(all));$('aTP').textContent=money(sumNet(all.filter(e=>e.status!=='paid')));
+  $('aT').textContent=money(sumNet(all));$('aTP').textContent=money(sumNet(all.filter(e=>e.status!=='paid')));$('aSv').textContent=money(all.reduce((a,e)=>a+Math.max(0,(Number(e.amount)||0)-netOf(e)),0));
   $('aMon').textContent=new Date(ym[0],ym[1],1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});
   $('aView').options[0].textContent=new Date(ym[0],ym[1],1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});
   const l=aRows($('aView').value);
   $('aList2').innerHTML=l.length?l.map(e=>{const dl=new Date(e.date+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});const disc=e.discountName?` · ${e.discountName}, was ${money(e.amount)}`:'';const pd=e.status==='paid';
-    return `<div class="arow"><span class="note">${esc(dl)}</span><div class="main" data-aid="${esc(e.id)}" tabindex="0" role="button">${esc(e.item||'Expense')}<small>${esc(disc.slice(3))}</small></div><b class="num">${esc(money(netOf(e)))}</b><button class="chip ${pd?'pd':'pn'}" type="button" data-tog="${esc(e.id)}">${pd?'Paid':'Pending'}</button></div>`}).join(''):'<div class="empty">No Ayushi expenses here yet.</div>';
+    const orig=Number(e.amount)||0,net=netOf(e),off=orig-net>0.004;
+    const di=discList().findIndex(x=>x.name===e.discountName);
+    const sel=`<select data-rdisc="${esc(e.id)}" aria-label="Discount for ${esc(e.item||'entry')}"><option value="">No discount</option>${discList().map((x,i)=>`<option value="${i}" ${i===di?'selected':''}>${esc(discLabel(x))}</option>`).join('')}${e.discountName&&di<0?`<option value="keep" selected>${esc(e.discountName)} (removed)</option>`:''}</select>`;
+    return `<div class="arow"><span class="note">${esc(dl)}</span><div class="main" data-aid="${esc(e.id)}" tabindex="0" role="button">${esc(e.item||'Expense')}${e.discountName?`<small>${esc(e.discountName)}</small>`:''}</div>${sel}<div class="pr">${off?`<s>${esc(money(orig))}</s>`:''}<b>${esc(money(net))}</b>${off?`<span class="save">You save ${esc(money(orig-net))}</span>`:''}</div><button class="chip ${pd?'pd':'pn'}" type="button" data-tog="${esc(e.id)}">${pd?'Paid':'Pending'}</button></div>`}).join(''):'<div class="empty">No Ayushi expenses here yet.</div>';
 }
 $('aAmt').addEventListener('input',aCalc);$('aDisc').addEventListener('change',aCalc);$('aView').addEventListener('change',renderAyushi);
 $('ayCancel').onclick=aReset;
@@ -572,12 +581,19 @@ $('aSave').onclick=async()=>{
 };
 $('aDel').onclick=async()=>{if(!aEdit||!db)return;const t=ayx.find(x=>x.id===aEdit);try{await db.doc('ayushi/'+aEdit).delete();aReset();toast('Entry deleted')}catch(e){fail(e)}};
 $('aList2').addEventListener('click',async ev=>{
+  if(ev.target.closest('[data-rdisc]'))return;
   const tg=ev.target.closest('[data-tog]');
   if(tg){const e=ayx.find(x=>x.id===tg.dataset.tog);if(!e||!db)return;const {id,...d}=e;const paid=e.status!=='paid';try{await db.doc('ayushi/'+id).set({...d,status:paid?'paid':'pending',...(paid?{paidOn:todayStr()}:{paidOn:null})});toast(paid?'Marked paid':'Marked pending')}catch(er){fail(er)}return}
   const m=ev.target.closest('[data-aid]');if(!m)return;const e=ayx.find(x=>x.id===m.dataset.aid);if(!e)return;
   aEdit=e.id;$('aDate').value=e.date;$('aItem').value=e.item||'';$('aAmt').value=e.amount;$('aStat').value=e.status==='paid'?'paid':'pending';
   const di=discList().findIndex(d=>d.name===e.discountName);$('aDisc').value=di>=0?String(di):'';aCalc();
   $('aSave').textContent='Save changes';$('ayCancel').hidden=false;$('aDel').hidden=false;$('af').scrollIntoView({block:'center'});
+});
+$('aList2').addEventListener('change',async ev=>{
+  const sl=ev.target.closest('[data-rdisc]');if(!sl||!db||sl.value==='keep')return;const e=ayx.find(x=>x.id===sl.dataset.rdisc);if(!e)return;
+  const {id,discountName,discountType,discountValue,...rest}=e;const d=sl.value===''?null:discList()[+sl.value];
+  const data={...rest,net:applyDisc(rest.amount,d),...(d?{discountName:d.name,discountType:d.type,discountValue:Number(d.value)||0}:{})};
+  sl.disabled=true;try{await db.doc('ayushi/'+id).set(data);toast(d?`${d.name} applied: ${money(data.net)}`:'Discount removed')}catch(er){fail(er);renderAyushi()}
 });
 function printList(title,l){
   const rows=l.map(e=>`<tr><td>${esc(e.date)}</td><td>${esc(e.item||'')}</td><td class="r">${esc(money(e.amount))}</td><td>${esc(e.discountName||'')}</td><td class="r">${esc(money(netOf(e)))}</td><td>${e.status==='paid'?'Paid':'Pending'}</td></tr>`).join('');
