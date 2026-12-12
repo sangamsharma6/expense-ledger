@@ -124,7 +124,7 @@ h2{font-size:24px;margin-bottom:14px}
 .chip.pd{background:color-mix(in srgb,var(--ok) 18%,var(--bg));border-color:var(--ok)}
 .chip.pn{background:color-mix(in srgb,var(--bad) 15%,var(--bg));border-color:var(--bad)}
 #printArea{display:none}
-@media print{body>*:not(#printArea){display:none!important}#printArea{display:block;color:#000;background:#fff;font:13px/1.4 Inter,sans-serif;padding:0}#printArea h1{font-size:22px;margin:0 0 4px}#printArea table{width:100%;border-collapse:collapse;margin-top:12px}#printArea th,#printArea td{border-bottom:1px solid #ccc;padding:6px 4px;text-align:left}#printArea .r{text-align:right;white-space:nowrap}#printArea tfoot td{font-weight:700;border-top:2px solid #000}}
+@media print{body>*:not(#printArea){display:none!important}#printArea{display:block;color:#000;background:#fff;font:13px/1.4 Inter,sans-serif;padding:0}#printArea h1{font-size:22px;margin:0 0 4px}#printArea table{width:100%;border-collapse:collapse;margin-top:12px}#printArea th,#printArea td{border-bottom:1px solid #ccc;padding:6px 4px;text-align:left}#printArea .r{text-align:right;white-space:nowrap}#printArea tfoot td{font-weight:700;border-top:2px solid #000}#printArea *{-webkit-print-color-adjust:exact;print-color-adjust:exact}#printArea .pbanner{margin:14px 0;padding:18px 22px;border-radius:12px;background:#0b7a3e;color:#fff;text-align:center}#printArea .pbl{font:800 16px Inter,sans-serif;letter-spacing:.08em}#printArea .pbig{font:800 54px/1.05 'Inter Tight',Inter,sans-serif}#printArea .pbs{font-size:15px;font-weight:600}#printArea .pfig{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}#printArea .pfig div{border:1px solid #bbb;border-radius:8px;padding:8px 10px}#printArea .pfig span{display:block;font-size:11px;color:#555}#printArea .pfig b{font-size:18px}#printArea .pfig .g{background:#e5f6ec;border-color:#0b7a3e;color:#0b7a3e}#printArea .sv{color:#0b7a3e;font-weight:700}#printArea s{color:#777}}
 @media(max-width:720px){.af{grid-template-columns:repeat(2,minmax(0,1fr))}.arow{grid-template-columns:4.2em minmax(0,1fr) auto}.arow select{grid-column:2/3;grid-row:2}.arow .pr{grid-column:3;grid-row:1}.arow .chip{grid-column:3;grid-row:2;justify-self:end}}
 .dash{background:var(--g);color:#fff}
 .dhd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}
@@ -301,7 +301,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;padding:10
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="config.js?v=9"></script>
+<script src="config.js?v=10"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -598,9 +598,15 @@ $('aList2').addEventListener('change',async ev=>{
   sl.disabled=true;try{await db.doc('ayushi/'+id).set(data);toast(d?`${d.name} applied: ${money(data.net)}`:'Discount removed')}catch(er){fail(er);renderAyushi()}
 });
 function printList(title,l){
-  const rows=l.map(e=>{const h=discHidden(e);return `<tr><td>${esc(e.date)}</td><td>${esc(e.item||'')}</td><td class="r">${esc(money(h?netOf(e):e.amount))}</td><td>${esc(h?'':e.discountName||'')}</td><td class="r">${esc(money(netOf(e)))}</td><td>${e.status==='paid'?'Paid':'Pending'}</td></tr>`}).join('');
-  const pend=sumNet(l.filter(e=>e.status!=='paid'));
-  $('printArea').innerHTML=`<h1>Ayushi Expenses: ${esc(title)}</h1><div>Printed ${esc(new Date().toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'}))} · ${l.length} entries</div><table><thead><tr><th>Date</th><th>Item</th><th class="r">Amount</th><th>Discount</th><th class="r">After discount</th><th>Status</th></tr></thead><tbody>${rows||'<tr><td colspan="6">No entries</td></tr>'}</tbody><tfoot><tr><td colspan="4">Total</td><td class="r">${esc(money(sumNet(l)))}</td><td></td></tr><tr><td colspan="4">Pending</td><td class="r">${esc(money(pend))}</td><td></td></tr></tfoot></table>`;
+  const shownOrig=e=>discHidden(e)?netOf(e):(Number(e.amount)||0);
+  const saveOf=e=>Math.max(0,shownOrig(e)-netOf(e));
+  const tOrig=l.reduce((a,e)=>a+shownOrig(e),0),tNet=sumNet(l),tSave=l.reduce((a,e)=>a+saveOf(e),0),nSave=l.filter(e=>saveOf(e)>0.004).length;
+  const pct=tOrig?Math.round(tSave/tOrig*100):0,pend=sumNet(l.filter(e=>e.status!=='paid'));
+  const rows=l.map(e=>{const h=discHidden(e),sv=saveOf(e);return `<tr><td>${esc(e.date)}</td><td>${esc(e.item||'')}</td><td class="r">${sv>0.004?`<s>${esc(money(shownOrig(e)))}</s>`:esc(money(shownOrig(e)))}</td><td>${esc(h?'':e.discountName||'')}</td><td class="r sv">${sv>0.004?'−'+esc(money(sv)):''}</td><td class="r"><b>${esc(money(netOf(e)))}</b></td><td>${e.status==='paid'?'Paid':'Pending'}</td></tr>`}).join('');
+  $('printArea').innerHTML=`<h1>Ayushi Expenses: ${esc(title)}</h1><div>Printed ${esc(new Date().toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'}))} · ${l.length} entries</div>
+  ${tSave>0.004?`<div class="pbanner"><div class="pbl">YOU SAVED</div><div class="pbig">${esc(money(tSave))}</div><div class="pbs">${pct}% off · discounts on ${nSave} ${nSave===1?'item':'items'}</div></div>`:''}
+  <div class="pfig"><div><span>Original total</span><b>${tSave>0.004?`<s>${esc(money(tOrig))}</s>`:esc(money(tOrig))}</b></div><div class="g"><span>Total savings</span><b>−${esc(money(tSave))}</b></div><div><span>Final total</span><b>${esc(money(tNet))}</b></div><div><span>Pending</span><b>${esc(money(pend))}</b></div></div>
+  <table><thead><tr><th>Date</th><th>Item</th><th class="r">Original</th><th>Discount</th><th class="r">You save</th><th class="r">Final</th><th>Status</th></tr></thead><tbody>${rows||'<tr><td colspan="7">No entries</td></tr>'}</tbody><tfoot><tr><td colspan="2">Total</td><td class="r">${esc(money(tOrig))}</td><td></td><td class="r sv">−${esc(money(tSave))}</td><td class="r">${esc(money(tNet))}</td><td></td></tr><tr><td colspan="5">Pending</td><td class="r">${esc(money(pend))}</td><td></td></tr></tfoot></table>`;
   window.print();
 }
 $('pMonth').onclick=()=>printList(new Date(ym[0],ym[1],1).toLocaleDateString('en-IN',{month:'long',year:'numeric'}),[...aRows('month')].reverse());
